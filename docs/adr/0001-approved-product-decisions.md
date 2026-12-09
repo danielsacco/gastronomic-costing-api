@@ -18,7 +18,11 @@ Accepted
   adjustment is added.
 - Monetary calculations retain high intermediate precision. Each business
   may configure its display/final monetary scale, defaulting to two decimal
-  places. VAT and secondary-currency conversion remain out of scope.
+  places. Persisted monetary values use PostgreSQL `NUMERIC(38,18)`, and
+  final/display rounding uses `HALF_UP`. VAT and secondary-currency conversion
+  remain out of scope.
+- An active business cannot remove or downgrade its last active Administrator;
+  another active Administrator must be assigned first.
 - Local-disk image/PDF storage is for development only. Production file
   storage must be selected before production deployment.
 
@@ -31,11 +35,8 @@ Accepted
 
 ## Open decisions that block dependent work
 
-- The exact decimal storage scale and formal definition of “commercial”
-  rounding remain to be approved before cost models are persisted.
 - The OIDC provider and account invitation, recovery, and MFA flows remain
   undecided. Production authentication must not be enabled without them.
-- The policy for removing/downgrading the last Administrator is undecided.
 - The retention/correction rules for price and rate history and the business
   archive/deletion policy remain undecided.
 - A production image/PDF storage provider remains undecided.
