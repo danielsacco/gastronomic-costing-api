@@ -1,0 +1,55 @@
+openapi: 3.0.0
+paths:
+  /api/v1/health/live:
+    get:
+      operationId: HealthController_getLiveness
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ok
+      summary: Check whether the API process is running
+      tags: &a1
+        - health
+  /api/v1/health/ready:
+    get:
+      operationId: HealthController_getReadiness
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ready
+        "503":
+          description: PostgreSQL is unavailable.
+      summary: Check whether the API can reach PostgreSQL
+      tags: *a1
+info:
+  title: Gastronomic Costing API
+  description: Versioned API for gastronomic recipe costing.
+  version: 1.0.0
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:3000
+components:
+  schemas: {}
