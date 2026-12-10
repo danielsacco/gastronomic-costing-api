@@ -1,5 +1,24 @@
 openapi: 3.0.0
 paths:
+  /api/v1/auth/me:
+    get:
+      operationId: AuthController_getSession
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponseDto"
+        "401":
+          description: A valid bearer access token is required.
+        "503":
+          description: The OIDC provider cannot be reached to verify the token.
+      security:
+        - bearer: []
+      tags:
+        - auth
   /api/v1/health/live:
     get:
       operationId: HealthController_getLiveness
@@ -52,4 +71,20 @@ tags: []
 servers:
   - url: http://localhost:3000
 components:
-  schemas: {}
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    AuthSessionResponseDto:
+      type: object
+      properties:
+        subject:
+          type: string
+          description: Authenticated identity subject.
+        email:
+          type: string
+          description: Email claim, when provided by the issuer.
+      required:
+        - subject

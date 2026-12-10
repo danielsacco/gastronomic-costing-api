@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
 import { HealthService } from './health.service';
 import { HealthController } from './health.controller';

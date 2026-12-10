@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
@@ -5,7 +6,7 @@ import { HealthService } from './health.service';
 
 describe('HealthService', () => {
   let healthService: HealthService;
-  let errorLog: jest.SpyInstance;
+  let errorLog: Logger['error'];
   const queryRaw = jest.fn();
 
   beforeEach(async () => {
@@ -22,7 +23,7 @@ describe('HealthService', () => {
   });
 
   afterEach(() => {
-    errorLog.mockRestore();
+    jest.restoreAllMocks();
   });
 
   it('reports liveness without accessing PostgreSQL', () => {
