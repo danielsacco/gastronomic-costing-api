@@ -1,8 +1,22 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import Joi from 'joi';
+import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
+
+const httpsOrLoopbackHttp = Joi.string()
+  .uri({ scheme: ['http', 'https'] })
+  .custom((value: string, helpers) => {
+    const { hostname, protocol } = new URL(value);
+    if (
+      protocol === 'http:' &&
+      !['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+    ) {
+      return helpers.error('any.invalid');
+    }
+    return value;
+  });
 
 @Module({
   imports: [
@@ -13,9 +27,14 @@ import { PrismaModule } from './prisma/prisma.module';
           .uri({ scheme: ['postgresql', 'postgres'] })
           .required(),
         PORT: Joi.number().port().default(3000),
+        OIDC_ISSUER: httpsOrLoopbackHttp.required(),
+        OIDC_JWKS_URI: httpsOrLoopbackHttp.required(),
+        OIDC_AUDIENCE: Joi.string().min(1).required(),
+        WEB_ORIGIN: httpsOrLoopbackHttp.required(),
       }),
     }),
     PrismaModule,
+    AuthModule,
     HealthModule,
   ],
 })

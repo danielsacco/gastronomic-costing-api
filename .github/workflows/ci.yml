@@ -28,6 +28,10 @@ jobs:
     env:
       DATABASE_URL: postgresql://gastronomic:local-development-only@localhost:5432/gastronomic_costing?schema=public
       PORT: 3000
+      OIDC_ISSUER: http://localhost:8180/realms/gastronomic-costing-local
+      OIDC_JWKS_URI: http://localhost:8180/realms/gastronomic-costing-local/protocol/openid-connect/certs
+      OIDC_AUDIENCE: gastronomic-costing-api
+      WEB_ORIGIN: http://localhost:5173
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

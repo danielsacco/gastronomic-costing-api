@@ -32,6 +32,10 @@ describe('AppController (e2e)', () => {
       .expect({ status: 'ready' });
   });
 
+  it('/api/v1/auth/me (GET) requires a valid access token', () => {
+    return request(app.getHttpServer()).get('/api/v1/auth/me').expect(401);
+  });
+
   it('/api/openapi.json (GET)', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/openapi.json')
@@ -39,6 +43,8 @@ describe('AppController (e2e)', () => {
 
     expect(response.text).toContain('"/api/v1/health/live"');
     expect(response.text).toContain('"/api/v1/health/ready"');
+    expect(response.text).toContain('"/api/v1/auth/me"');
+    expect(response.text).toContain('"bearer"');
   });
 
   afterEach(async () => {

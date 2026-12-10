@@ -21,8 +21,13 @@ download.
 
 - Validate all external input at runtime; TypeScript types alone are not
   validation.
-- Use decimal types for monetary and rate calculations; do not use binary
-  floating point for money. Preserve full intermediate precision.
+- Represent decimal quantities at API boundaries as strings. Do not convert
+  monetary or measurement values through JavaScript `number`.
+- Use `DecimalValue` from `src/domain/decimal` for exact base-10 arithmetic.
+  Addition, subtraction, and multiplication are exact; division and rounding
+  must specify the scale and use `HALF_UP`.
+- Keep unit conversions exact and reject conversions between mass and volume.
+- Preserve full intermediate precision until a calculation explicitly rounds.
 - Use transactions for compound persistence operations.
 - Run `npm run format:check`, `npm run lint`, `npm run build`,
   `npm run test:cov`, and `npm run test:e2e` before opening a PR.

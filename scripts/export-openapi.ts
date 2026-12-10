@@ -12,4 +12,7 @@ async function exportOpenApi(): Promise<void> {
   await app.close();
 }
 
-void exportOpenApi();
+void exportOpenApi().catch((error: unknown) => {
+  console.error('Failed to export OpenAPI document', error);
+  process.exitCode = 1;
+});
