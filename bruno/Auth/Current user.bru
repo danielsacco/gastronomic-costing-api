@@ -1,0 +1,25 @@
+meta {
+  name: Current user
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/auth/me
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("current user endpoint accepts the access token", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("response identifies the authenticated subject", function() {
+    expect(res.body.subject).to.be.a("string").and.not.empty;
+  });
+}

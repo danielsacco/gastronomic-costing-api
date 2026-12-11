@@ -19,6 +19,63 @@ paths:
         - bearer: []
       tags:
         - auth
+  /api/v1/businesses:
+    post:
+      operationId: BusinessesController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBusinessDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessResponseDto"
+        "401": &a1
+          description: A valid bearer access token is required.
+      security: &a2
+        - bearer: []
+      summary: Create a business for the authenticated user
+      tags: &a3
+        - businesses
+    get:
+      operationId: BusinessesController_list
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BusinessResponseDto"
+        "401": *a1
+      security: *a2
+      summary: List businesses the authenticated user belongs to
+      tags: *a3
+  /api/v1/businesses/{businessId}:
+    get:
+      operationId: BusinessesController_get
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessResponseDto"
+        "401": *a1
+        "404":
+          description: Business not found.
+      security: *a2
+      summary: Get a business the authenticated user belongs to
+      tags: *a3
   /api/v1/health/live:
     get:
       operationId: HealthController_getLiveness
@@ -38,7 +95,7 @@ paths:
                     enum:
                       - ok
       summary: Check whether the API process is running
-      tags: &a1
+      tags: &a4
         - health
   /api/v1/health/ready:
     get:
@@ -61,7 +118,7 @@ paths:
         "503":
           description: PostgreSQL is unavailable.
       summary: Check whether the API can reach PostgreSQL
-      tags: *a1
+      tags: *a4
 info:
   title: Gastronomic Costing API
   description: Versioned API for gastronomic recipe costing.
@@ -88,3 +145,45 @@ components:
           description: Email claim, when provided by the issuer.
       required:
         - subject
+    CreateBusinessDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: My bakery
+          minLength: 1
+        currencyCode:
+          type: string
+          description: Business currency as an ISO 4217 currency code.
+          example: ARS
+      required:
+        - name
+        - currencyCode
+    BusinessResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: My bakery
+        currencyCode:
+          type: string
+          description: Business currency as an ISO 4217 currency code.
+          example: ARS
+        createdAt:
+          type: string
+          format: date-time
+        role:
+          type: string
+          enum:
+            - ADMINISTRATOR
+            - OPERATOR
+            - VIEWER
+      required:
+        - id
+        - name
+        - currencyCode
+        - createdAt
+        - role

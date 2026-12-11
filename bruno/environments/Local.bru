@@ -1,0 +1,20 @@
+vars {
+  @description('''Local API base URL''')
+  baseUrl: http://localhost:3000
+
+  @description('''Local Keycloak token endpoint''')
+  tokenUrl: http://localhost:8180/realms/gastronomic-costing-local/protocol/openid-connect/token
+
+  @description('''Public client imported for local Bruno testing''')
+  brunoClientId: gastronomic-costing-bruno
+
+  @description('''ISO 4217 currency code for the test business''')
+  currencyCode: ARS
+}
+
+vars:secret [
+  testUsername,
+  testPassword,
+  testUsernameB,
+  testPasswordB
+]

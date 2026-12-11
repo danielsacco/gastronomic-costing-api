@@ -6,3 +6,30 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum BusinessRole {
+  ADMINISTRATOR
+  OPERATOR
+  VIEWER
+}
+
+model Business {
+  id           String               @id @default(uuid()) @db.Uuid
+  name         String
+  currencyCode String               @db.VarChar(3)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  memberships  BusinessMembership[]
+}
+
+model BusinessMembership {
+  id          String       @id @default(uuid()) @db.Uuid
+  businessId  String       @db.Uuid
+  userSubject String
+  role        BusinessRole @default(ADMINISTRATOR)
+  createdAt   DateTime     @default(now())
+  business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userSubject])
+  @@index([userSubject])
+}

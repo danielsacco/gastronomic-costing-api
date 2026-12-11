@@ -1,0 +1,40 @@
+meta {
+  name: Request access token
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{tokenUrl}}
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  grant_type: password
+  client_id: {{brunoClientId}}
+  username: {{testUsername}}
+  password: {{testPassword}}
+  scope: openid profile email
+}
+
+script:pre-request {
+  bru.deleteVar("accessToken");
+}
+
+script:post-response {
+  if (res.status === 200 && typeof res.body?.access_token === "string") {
+    bru.setVar("accessToken", res.body.access_token);
+  }
+}
+
+tests {
+  test("Keycloak issues a token", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("response contains a bearer access token", function() {
+    expect(res.body.access_token).to.be.a("string").and.not.empty;
+    expect(res.body.token_type.toLowerCase()).to.equal("bearer");
+  });
+}

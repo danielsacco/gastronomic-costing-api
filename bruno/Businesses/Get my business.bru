@@ -1,0 +1,22 @@
+meta {
+  name: Get my business
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("member can get their business", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.id).to.equal(bru.getVar("businessId"));
+  });
+}
