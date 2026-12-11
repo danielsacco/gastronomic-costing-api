@@ -73,8 +73,13 @@ export class OidcTokenVerifier {
       throw new InvalidAccessTokenError();
     }
 
+    if (typeof payload.iss !== 'string' || payload.iss.length === 0) {
+      throw new InvalidAccessTokenError();
+    }
+
     return {
       subject: payload.sub,
+      issuer: payload.iss,
       ...(typeof payload.email === 'string' ? { email: payload.email } : {}),
     };
   }

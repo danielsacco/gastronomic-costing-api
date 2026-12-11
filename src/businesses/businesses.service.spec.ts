@@ -16,7 +16,10 @@ describe('BusinessesService', () => {
     },
   } as unknown as PrismaService;
   const service = new BusinessesService(prisma);
-  const user = { subject: 'user-123' };
+  const user = {
+    subject: 'user-123',
+    issuer: 'https://identity.example.test/realm',
+  };
   const business = {
     id: '39bf15be-80ab-4b28-a1ef-0f7df0977d0f',
     name: 'My bakery',
@@ -46,6 +49,8 @@ describe('BusinessesService', () => {
       data: {
         name: business.name,
         currencyCode: business.currencyCode,
+        createdBySubject: user.subject,
+        createdByIssuer: user.issuer,
         memberships: {
           create: {
             userSubject: user.subject,

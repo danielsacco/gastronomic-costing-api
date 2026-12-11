@@ -14,12 +14,14 @@ enum BusinessRole {
 }
 
 model Business {
-  id           String               @id @default(uuid()) @db.Uuid
-  name         String
-  currencyCode String               @db.VarChar(3)
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
-  memberships  BusinessMembership[]
+  id               String               @id @default(uuid()) @db.Uuid
+  name             String
+  currencyCode     String               @db.VarChar(3)
+  createdBySubject String?
+  createdByIssuer  String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  memberships      BusinessMembership[]
 }
 
 model BusinessMembership {

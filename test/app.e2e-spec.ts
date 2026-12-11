@@ -25,7 +25,10 @@ describe('AppController (e2e)', () => {
       .overrideProvider(OidcTokenVerifier)
       .useValue({
         verifyAccessToken: (token: string) =>
-          Promise.resolve({ subject: token }),
+          Promise.resolve({
+            subject: token,
+            issuer: 'https://identity.example.test/realm',
+          }),
       })
       .compile();
 
@@ -79,6 +82,17 @@ describe('AppController (e2e)', () => {
     expect(firstBusinessBody.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     );
+    expect(firstBusinessBody).not.toHaveProperty('createdBySubject');
+    expect(firstBusinessBody).not.toHaveProperty('createdByIssuer');
+    await expect(
+      app.get(PrismaService).business.findUnique({
+        where: { id: firstBusinessBody.id },
+        select: { createdBySubject: true, createdByIssuer: true },
+      }),
+    ).resolves.toEqual({
+      createdBySubject: owner,
+      createdByIssuer: 'https://identity.example.test/realm',
+    });
 
     await request(app.getHttpServer())
       .get('/api/v1/businesses')
@@ -115,6 +129,17 @@ describe('AppController (e2e)', () => {
       .post('/api/v1/businesses')
       .set('Authorization', 'Bearer owner-one')
       .send({ name: 'Bakery', currencyCode: 'ARS', role: 'ADMINISTRATOR' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer owner-one')
+      .send({
+        name: 'Bakery',
+        currencyCode: 'ARS',
+        createdBySubject: 'spoofed-user',
+        createdByIssuer: 'https://spoofed.example.test',
+      })
       .expect(400);
 
     await request(app.getHttpServer())

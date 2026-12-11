@@ -85,6 +85,7 @@ describe('OidcTokenVerifier', () => {
 
     await expect(createVerifier().verifyAccessToken(token)).resolves.toEqual({
       subject: 'local-user',
+      issuer,
       email: 'chef@example.test',
     });
   });
@@ -94,6 +95,7 @@ describe('OidcTokenVerifier', () => {
 
     await expect(createVerifier().verifyAccessToken(token)).resolves.toEqual({
       subject: 'local-user',
+      issuer,
     });
   });
 
