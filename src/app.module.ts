@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import Joi from 'joi';
 import { AuthModule } from './auth/auth.module';
+import { BusinessesModule } from './businesses/businesses.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -35,6 +36,7 @@ const httpsOrLoopbackHttp = Joi.string()
     }),
     PrismaModule,
     AuthModule,
+    BusinessesModule,
     HealthModule,
   ],
 })

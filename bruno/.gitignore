@@ -1,0 +1,2 @@
+# Keep local credential overrides out of Git.
+environments/*.local.bru

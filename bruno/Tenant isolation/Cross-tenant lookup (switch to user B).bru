@@ -1,0 +1,21 @@
+meta {
+  name: Cross-tenant lookup (switch to user B)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("another user cannot fetch the owner's business", function() {
+    expect(res.status).to.equal(404);
+  });
+}

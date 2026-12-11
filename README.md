@@ -16,6 +16,7 @@ cp .env.example .env
 docker compose up -d
 npm ci
 npm run prisma:generate
+npm run prisma:deploy
 npm run start:dev
 ```
 
@@ -41,8 +42,131 @@ ephemeral, so recreating its container resets manually created users and realm
 changes; the imported realm file is the source of truth. This provides the local
 identity provider. The API protects application endpoints with bearer access
 tokens and exposes `GET /api/v1/auth/me` to confirm the authenticated identity.
-Health endpoints remain public. Tenant membership and business-role
-authorization are separate implementation steps.
+Authenticated users can create a business with an explicit ISO 4217 currency
+code; its creator receives the Administrator membership. Business list and
+detail endpoints return only businesses where the caller has a membership.
+Health endpoints remain public. Member management and role-based authorization
+for other business resources are still future implementation steps.
+
+## Manual API testing with Bruno
+
+The version-controlled collection is in [`bruno/`](./bruno/). It contains
+manual requests and response assertions for health, authentication, business
+creation/listing, and a two-user tenant-isolation check. It does not contain
+test credentials, client secrets, or access tokens.
+
+### Start an isolated API database
+
+Keep Bruno data separate from the default `gastronomic_costing` development
+database. Start PostgreSQL and Keycloak:
+
+```sh
+docker compose up -d postgres keycloak
+docker compose exec postgres createdb -U gastronomic gastronomic_costing_bru
+```
+
+Create the test database once. If it already exists, do not run `createdb`
+again. If an API instance is already running on port 3000, stop it first. In a
+terminal from this repository, start the API against the Bruno database:
+
+```sh
+export DATABASE_URL='postgresql://gastronomic:local-development-only@localhost:5432/gastronomic_costing_bru?schema=public'
+npm run prisma:generate
+npm run prisma:deploy
+npm run start:dev
+```
+
+Verify readiness at `http://localhost:3000/api/v1/health/ready` or with the
+Bruno **Health / Ready** request.
+
+To reset only Bruno's database, stop the API with Ctrl+C, then run:
+
+```sh
+docker compose exec postgres dropdb -U gastronomic --if-exists gastronomic_costing_bru
+docker compose exec postgres createdb -U gastronomic gastronomic_costing_bru
+```
+
+Restart the API using the commands above. This reset deletes only data in
+`gastronomic_costing_bru`; it does not reset Keycloak users or the default
+development database.
+
+### Prepare local Keycloak users
+
+On a fresh Keycloak start, the imported
+[`gastronomic-costing-local` realm](./keycloak/realm/gastronomic-costing-local-realm.json)
+includes the public `gastronomic-costing-bruno` client. This client allows the
+password grant only in the local development realm and adds the
+`gastronomic-costing-api` audience required by the API. Do not reuse this
+configuration for a production realm.
+
+If Keycloak was already initialized before this client was added, importing
+the updated realm file does not change the existing realm. In the Keycloak
+admin console at `http://localhost:8180/admin`, select
+`gastronomic-costing-local` and create a client with these settings:
+
+1. Client ID: `gastronomic-costing-bruno`; client type: OpenID Connect.
+2. Client authentication: Off (public client).
+3. Standard flow: Off; Direct access grants: On; service accounts: Off.
+4. Add an Audience protocol mapper to the client's dedicated scope. Set
+   **Included Custom Audience** to `gastronomic-costing-api`, enable it for
+   access tokens, and disable it for ID tokens and UserInfo.
+
+Do not recreate the Keycloak container just to import the client if it holds
+users you want to keep; recreating its ephemeral development database resets
+manually created users.
+
+Create two enabled test users in the `gastronomic-costing-local` realm:
+
+1. In Keycloak, open **Users** and choose **Add user**. Create one user for the
+   owner test and another for the isolation test. Use `bruno-owner` and
+   `bruno-other`; provide first and last names and local placeholder emails
+   (`bruno-owner@example.test` and `bruno-other@example.test`). No application
+   roles are needed.
+2. Open each user's **Credentials**, set a local test password, and turn
+   **Temporary** off so Keycloak does not require a password update during the
+   token request. Mark the placeholder email verified.
+3. Keep these passwords local. Do not add them to the collection,
+   `.env.example`, or Git.
+
+### Run the Bruno collection with the CLI
+
+The CLI does not read secrets saved in Bruno Desktop. Create
+`bruno/environments/Local.local.bru` with the following variables and replace
+the two password placeholders with the local test passwords:
+
+```bru
+vars {
+  baseUrl: http://localhost:3000
+  tokenUrl: http://localhost:8180/realms/gastronomic-costing-local/protocol/openid-connect/token
+  brunoClientId: gastronomic-costing-bruno
+  currencyCode: ARS
+  testUsername: bruno-owner
+  testPassword: replace-with-owner-password
+  testUsernameB: bruno-other
+  testPasswordB: replace-with-other-password
+}
+```
+
+This local override is ignored by Git. If you changed the API or Keycloak host
+ports, update `baseUrl` or `tokenUrl` in this file. From the collection root,
+run:
+
+```sh
+cd bruno
+npx --yes @usebruno/cli@4.4.0 run \
+  --env-file environments/Local.local.bru \
+  --reporter-skip-all-headers \
+  --reporter-skip-body
+```
+
+The full run acquires a token for the owner, checks authenticated and
+unauthenticated access, creates and reads a business, then switches to user B
+for the tenant-isolation checks. The business ID and access tokens are runtime
+variables and are not written to the collection.
+
+The test users and isolated database can be reused; reset the database when you
+want a clean business-data state. CLI execution is documented for local testing;
+CI integration and automated cleanup are not configured.
 
 ## Checks
 

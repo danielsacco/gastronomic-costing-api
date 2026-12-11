@@ -1,0 +1,21 @@
+meta {
+  name: Ready
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/health/ready
+  body: none
+  auth: none
+}
+
+tests {
+  test("readiness endpoint returns 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("readiness response is ready", function() {
+    expect(res.body.status).to.equal("ready");
+  });
+}
