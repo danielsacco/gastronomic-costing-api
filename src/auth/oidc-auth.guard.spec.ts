@@ -21,6 +21,7 @@ describe('OidcAuthGuard', () => {
   const tokenVerifier = { verifyAccessToken } as unknown as OidcTokenVerifier;
   const authenticatedUser: AuthenticatedUser = {
     subject: 'local-user',
+    issuer: 'http://issuer.test/realm',
     email: 'chef@example.test',
   };
   let guard: OidcAuthGuard;

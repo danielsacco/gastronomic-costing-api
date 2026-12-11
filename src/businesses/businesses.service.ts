@@ -17,6 +17,8 @@ export class BusinessesService {
       data: {
         name: input.name,
         currencyCode: input.currencyCode,
+        createdBySubject: user.subject,
+        createdByIssuer: user.issuer,
         memberships: {
           create: {
             userSubject: user.subject,
