@@ -91,6 +91,14 @@ export class DecimalValue {
     return DecimalValue.create(left - right, scale);
   }
 
+  isPositive(): boolean {
+    return this.coefficient > 0n;
+  }
+
+  isNonNegative(): boolean {
+    return this.coefficient >= 0n;
+  }
+
   multiply(other: DecimalValue): DecimalValue {
     return DecimalValue.create(
       this.coefficient * other.coefficient,

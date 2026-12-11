@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { OidcTokenVerifier } from './../src/auth/oidc-token-verifier';
 import { configureApp } from './../src/app.setup';
+import { BusinessRole, CategoryType } from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 type BusinessResponse = {
@@ -13,6 +14,39 @@ type BusinessResponse = {
   currencyCode: string;
   createdAt: string;
   role: string;
+};
+
+type CategoryResponse = {
+  id: string;
+  name: string;
+  type: CategoryType;
+};
+
+type IngredientPriceResponse = {
+  id: string;
+  packageQuantity: string;
+  packagePrice: string;
+  unitCost: string;
+  createdBySubject?: string;
+  createdByIssuer?: string;
+};
+
+type IngredientResponse = {
+  id: string;
+  name: string;
+  categoryId: string | null;
+  currentPrice: IngredientPriceResponse | null;
+};
+
+type OpenApiDocument = {
+  paths: Record<
+    string,
+    {
+      get?: {
+        parameters?: { name: string; in: string }[];
+      };
+    }
+  >;
 };
 
 describe('AppController (e2e)', () => {
@@ -35,7 +69,9 @@ describe('AppController (e2e)', () => {
     app = moduleFixture.createNestApplication();
     configureApp(app);
     await app.init();
-    await app.get(PrismaService).business.deleteMany();
+    const prisma = app.get(PrismaService);
+    await prisma.ingredientPrice.deleteMany();
+    await prisma.business.deleteMany();
   });
 
   it('/api/v1/health/live (GET)', () => {
@@ -149,6 +185,343 @@ describe('AppController (e2e)', () => {
       .expect(400);
   });
 
+  it('creates, lists, and renames tenant-scoped categories', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer category-owner')
+      .send({ name: 'Category bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessId = (business.body as BusinessResponse).id;
+    const ingredientCategory = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer category-owner')
+      .send({ name: '  Dry goods  ', type: CategoryType.INGREDIENT })
+      .expect(201);
+
+    const ingredientCategoryBody = ingredientCategory.body as CategoryResponse;
+    expect(ingredientCategoryBody).toMatchObject({
+      name: 'Dry goods',
+      type: CategoryType.INGREDIENT,
+    });
+
+    const recipeCategory = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer category-owner')
+      .send({ name: 'Breads', type: CategoryType.RECIPE })
+      .expect(201);
+    const recipeCategoryBody = recipeCategory.body as CategoryResponse;
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/categories?type=RECIPE`)
+      .set('Authorization', 'Bearer category-owner')
+      .expect(200)
+      .expect([recipeCategoryBody]);
+
+    await request(app.getHttpServer())
+      .patch(
+        `/api/v1/businesses/${businessId}/categories/${ingredientCategoryBody.id}`,
+      )
+      .set('Authorization', 'Bearer category-owner')
+      .send({ name: 'Baking supplies' })
+      .expect(200)
+      .expect((response) =>
+        expect(response.body as CategoryResponse).toMatchObject({
+          name: 'Baking supplies',
+          type: CategoryType.INGREDIENT,
+        }),
+      );
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessId}/categories/${ingredientCategoryBody.id}`,
+      )
+      .set('Authorization', 'Bearer category-owner')
+      .expect(200)
+      .expect((response) =>
+        expect(response.body as CategoryResponse).toMatchObject({
+          name: 'Baking supplies',
+        }),
+      );
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer category-owner')
+      .send({ name: 'Baking supplies', type: CategoryType.INGREDIENT })
+      .expect(409);
+  });
+
+  it('enforces business membership and viewer write restrictions', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer access-owner')
+      .send({ name: 'Access bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessId = (business.body as BusinessResponse).id;
+    const prisma = app.get(PrismaService);
+    await prisma.businessMembership.create({
+      data: {
+        businessId,
+        userSubject: 'catalog-viewer',
+        role: BusinessRole.VIEWER,
+      },
+    });
+    await prisma.businessMembership.create({
+      data: {
+        businessId,
+        userSubject: 'catalog-operator',
+        role: BusinessRole.OPERATOR,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer catalog-viewer')
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer catalog-viewer')
+      .send({ name: 'Viewer category', type: CategoryType.INGREDIENT })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer catalog-operator')
+      .send({ name: 'Operator category', type: CategoryType.INGREDIENT })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer unrelated-user')
+      .expect(404);
+  });
+
+  it('creates ingredients with initial prices and selects historical versions', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer ingredient-owner')
+      .send({ name: 'Ingredient bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessId = (business.body as BusinessResponse).id;
+    const category = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer ingredient-owner')
+      .send({ name: 'Flours', type: CategoryType.INGREDIENT })
+      .expect(201);
+    const categoryBody = category.body as CategoryResponse;
+    const initialEffectiveAt = new Date(Date.now() - 60_000).toISOString();
+    const ingredient = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/ingredients`)
+      .set('Authorization', 'Bearer ingredient-owner')
+      .send({
+        name: 'Bread flour',
+        code: 'FLOUR-01',
+        brand: 'Local mill',
+        categoryId: categoryBody.id,
+        purchaseUnit: 'kg',
+        packageQuantity: '3',
+        packagePrice: '10',
+        effectiveAt: initialEffectiveAt,
+        source: 'Invoice 1',
+      })
+      .expect(201);
+    const ingredientBody = ingredient.body as IngredientResponse;
+    const ingredientId = ingredientBody.id;
+
+    expect(ingredientBody).toMatchObject({
+      name: 'Bread flour',
+      categoryId: categoryBody.id,
+      currentPrice: {
+        purchaseUnit: 'kg',
+        packageQuantity: '3',
+        packagePrice: '10',
+        unitCost: '3.333333333333333333',
+        currencyCode: 'ARS',
+      },
+    });
+    expect(ingredientBody.currentPrice).not.toHaveProperty('createdBySubject');
+    expect(ingredientBody.currentPrice).not.toHaveProperty('createdByIssuer');
+
+    const futureEffectiveAt = new Date(
+      Date.now() + 60 * 60 * 1000,
+    ).toISOString();
+    const futurePrice = await request(app.getHttpServer())
+      .post(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientId}/prices`,
+      )
+      .set('Authorization', 'Bearer ingredient-owner')
+      .send({
+        purchaseUnit: 'kg',
+        packageQuantity: '2',
+        packagePrice: '12',
+        effectiveAt: futureEffectiveAt,
+        note: 'Future supplier price',
+      })
+      .expect(201);
+    expect(futurePrice.body as IngredientPriceResponse).toMatchObject({
+      packageQuantity: '2',
+      packagePrice: '12',
+      unitCost: '6',
+    });
+
+    const asOfNow = new Date().toISOString();
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientId}?asOf=${encodeURIComponent(asOfNow)}`,
+      )
+      .set('Authorization', 'Bearer ingredient-owner')
+      .expect(200)
+      .expect((response) =>
+        expect(
+          (response.body as IngredientResponse).currentPrice?.packagePrice,
+        ).toBe('10'),
+      );
+
+    const afterFuturePrice = new Date(
+      Date.now() + 2 * 60 * 60 * 1000,
+    ).toISOString();
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientId}?asOf=${encodeURIComponent(afterFuturePrice)}`,
+      )
+      .set('Authorization', 'Bearer ingredient-owner')
+      .expect(200)
+      .expect((response) =>
+        expect(
+          (response.body as IngredientResponse).currentPrice?.packagePrice,
+        ).toBe('12'),
+      );
+
+    const history = await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientId}/prices`,
+      )
+      .set('Authorization', 'Bearer ingredient-owner')
+      .expect(200);
+    const historyRows = history.body as IngredientPriceResponse[];
+    expect(historyRows).toHaveLength(2);
+    expect(historyRows[0]).not.toHaveProperty('createdBySubject');
+    expect(historyRows[0]).not.toHaveProperty('createdByIssuer');
+
+    const auditRows = await app.get(PrismaService).ingredientPrice.findMany({
+      where: { ingredientId },
+      orderBy: { effectiveAt: 'asc' },
+    });
+    expect(auditRows).toHaveLength(2);
+    expect(auditRows[0]).toMatchObject({
+      createdBySubject: 'ingredient-owner',
+      createdByIssuer: 'https://identity.example.test/realm',
+      currencyCode: 'ARS',
+    });
+  });
+
+  it('rejects invalid quantities, amounts, and incompatible category types', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer validation-owner')
+      .send({ name: 'Validation bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessId = (business.body as BusinessResponse).id;
+    const recipeCategory = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer validation-owner')
+      .send({ name: 'Recipe category', type: CategoryType.RECIPE })
+      .expect(201);
+    const recipeCategoryBody = recipeCategory.body as CategoryResponse;
+    const ingredientUrl = `/api/v1/businesses/${businessId}/ingredients`;
+
+    for (const invalidPrice of [
+      { packageQuantity: '0', packagePrice: '10' },
+      { packageQuantity: '1', packagePrice: '-0.01' },
+      { packageQuantity: '1.0000000000000000001', packagePrice: '10' },
+      { packageQuantity: '1', packagePrice: '1e3' },
+    ]) {
+      await request(app.getHttpServer())
+        .post(ingredientUrl)
+        .set('Authorization', 'Bearer validation-owner')
+        .send({
+          name: 'Invalid ingredient',
+          purchaseUnit: 'kg',
+          ...invalidPrice,
+        })
+        .expect(400);
+    }
+
+    await request(app.getHttpServer())
+      .post(ingredientUrl)
+      .set('Authorization', 'Bearer validation-owner')
+      .send({
+        name: 'Wrong category',
+        purchaseUnit: 'oz',
+        packageQuantity: '1',
+        packagePrice: '10',
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(ingredientUrl)
+      .set('Authorization', 'Bearer validation-owner')
+      .send({
+        name: 'Wrong category',
+        purchaseUnit: 'kg',
+        packageQuantity: '1',
+        packagePrice: '10',
+        categoryId: recipeCategoryBody.id,
+      })
+      .expect(404);
+  });
+
+  it('filters ingredients by category and updates descriptive fields only', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer update-owner')
+      .send({ name: 'Update bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessId = (business.body as BusinessResponse).id;
+    const category = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer update-owner')
+      .send({ name: 'Grains', type: CategoryType.INGREDIENT })
+      .expect(201);
+    const categoryBody = category.body as CategoryResponse;
+    const ingredient = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/ingredients`)
+      .set('Authorization', 'Bearer update-owner')
+      .send({
+        name: 'Rye flour',
+        purchaseUnit: 'kg',
+        packageQuantity: '1',
+        packagePrice: '5',
+        categoryId: categoryBody.id,
+      })
+      .expect(201);
+    const ingredientId = (ingredient.body as IngredientResponse).id;
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessId}/ingredients?categoryId=${categoryBody.id}`,
+      )
+      .set('Authorization', 'Bearer update-owner')
+      .expect(200)
+      .expect((response) =>
+        expect(
+          (response.body as IngredientResponse[]).map(({ id }) => id),
+        ).toEqual([ingredientId]),
+      );
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/businesses/${businessId}/ingredients/${ingredientId}`)
+      .set('Authorization', 'Bearer update-owner')
+      .send({ name: 'Organic rye flour', categoryId: null })
+      .expect(200)
+      .expect((response) => {
+        expect((response.body as IngredientResponse).name).toBe(
+          'Organic rye flour',
+        );
+        expect((response.body as IngredientResponse).categoryId).toBeNull();
+      });
+  });
+
   it('/api/openapi.json (GET)', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/openapi.json')
@@ -158,9 +531,36 @@ describe('AppController (e2e)', () => {
     expect(response.text).toContain('"/api/v1/health/ready"');
     expect(response.text).toContain('"/api/v1/auth/me"');
     expect(response.text).toContain('"/api/v1/businesses"');
+    expect(response.text).toContain(
+      '"/api/v1/businesses/{businessId}/categories"',
+    );
+    expect(response.text).toContain(
+      '"/api/v1/businesses/{businessId}/ingredients"',
+    );
     expect(response.text).toContain('"requestBody"');
     expect(response.text).toContain('"currencyCode"');
     expect(response.text).toContain('"bearer"');
+
+    const openApiDocument = response.body as OpenApiDocument;
+    expect(
+      openApiDocument.paths['/api/v1/businesses/{businessId}/categories'].get
+        ?.parameters,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'businessId', in: 'path' }),
+        expect.objectContaining({ name: 'type', in: 'query' }),
+      ]),
+    );
+    expect(
+      openApiDocument.paths['/api/v1/businesses/{businessId}/ingredients'].get
+        ?.parameters,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'businessId', in: 'path' }),
+        expect.objectContaining({ name: 'categoryId', in: 'query' }),
+        expect.objectContaining({ name: 'asOf', in: 'query' }),
+      ]),
+    );
   });
 
   afterEach(async () => {

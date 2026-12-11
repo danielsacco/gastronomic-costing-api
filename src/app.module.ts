@@ -3,7 +3,9 @@ import { ConfigModule } from '@nestjs/config';
 import Joi from 'joi';
 import { AuthModule } from './auth/auth.module';
 import { BusinessesModule } from './businesses/businesses.module';
+import { CategoriesModule } from './categories/categories.module';
 import { HealthModule } from './health/health.module';
+import { IngredientsModule } from './ingredients/ingredients.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 const httpsOrLoopbackHttp = Joi.string()
@@ -37,6 +39,8 @@ const httpsOrLoopbackHttp = Joi.string()
     PrismaModule,
     AuthModule,
     BusinessesModule,
+    CategoriesModule,
+    IngredientsModule,
     HealthModule,
   ],
 })
