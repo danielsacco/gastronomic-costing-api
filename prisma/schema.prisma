@@ -13,6 +13,11 @@ enum BusinessRole {
   VIEWER
 }
 
+enum CategoryType {
+  INGREDIENT
+  RECIPE
+}
+
 model Business {
   id               String               @id @default(uuid()) @db.Uuid
   name             String
@@ -22,6 +27,8 @@ model Business {
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
   memberships      BusinessMembership[]
+  categories       Category[]
+  ingredients      Ingredient[]
 }
 
 model BusinessMembership {
@@ -34,4 +41,54 @@ model BusinessMembership {
 
   @@unique([businessId, userSubject])
   @@index([userSubject])
+}
+
+model Category {
+  id          String       @id @default(uuid()) @db.Uuid
+  businessId  String       @db.Uuid
+  type        CategoryType
+  name        String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  ingredients Ingredient[]
+
+  @@unique([businessId, type, name])
+  @@index([businessId, type])
+}
+
+model Ingredient {
+  id           String            @id @default(uuid()) @db.Uuid
+  businessId   String            @db.Uuid
+  categoryId   String?           @db.Uuid
+  name         String
+  code         String?
+  brand        String?
+  description  String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  business     Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  priceHistory IngredientPrice[]
+
+  @@index([businessId, name])
+  @@index([categoryId])
+}
+
+model IngredientPrice {
+  id               String     @id @default(uuid()) @db.Uuid
+  ingredientId     String     @db.Uuid
+  packageUnit      String     @db.VarChar(3)
+  packageQuantity  Decimal    @db.Decimal(38, 18)
+  packagePrice     Decimal    @db.Decimal(38, 18)
+  currencyCode     String     @db.VarChar(3)
+  effectiveAt      DateTime
+  createdAt        DateTime   @default(now())
+  createdBySubject String
+  createdByIssuer  String
+  source           String?
+  note             String?
+  ingredient       Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@index([ingredientId, effectiveAt, createdAt])
 }

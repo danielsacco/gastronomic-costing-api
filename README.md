@@ -181,6 +181,19 @@ npm run hooks:install
 
 The end-to-end checks require the local PostgreSQL service. Unit coverage
 thresholds are greater than 80% for lines, statements, functions, and branches.
+The e2e setup clears business data between tests, so use a dedicated database,
+not the development or Bruno database. Create and migrate it once:
+
+```sh
+docker compose exec postgres createdb -U gastronomic gastronomic_costing_e2e
+export DATABASE_URL='postgresql://gastronomic:local-development-only@localhost:5432/gastronomic_costing_e2e?schema=public'
+npm run prisma:deploy
+npm run test:e2e
+```
+
+The test setup defaults to `gastronomic_costing_e2e` when `DATABASE_URL` is not
+set. Keep the explicit export above so Prisma generation and the test runner use
+the same isolated database.
 
 ## Scope
 

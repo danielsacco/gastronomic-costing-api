@@ -15,6 +15,13 @@ describe('DecimalValue', () => {
     expect(left.subtract(right).toString()).toBe('99999999999999999999.98');
   });
 
+  it('checks decimal signs without converting through floating point', () => {
+    expect(DecimalValue.fromString('0.0001').isPositive()).toBe(true);
+    expect(DecimalValue.fromString('0').isPositive()).toBe(false);
+    expect(DecimalValue.fromString('0').isNonNegative()).toBe(true);
+    expect(DecimalValue.fromString('-0.01').isNonNegative()).toBe(false);
+  });
+
   it('multiplies without intermediate rounding', () => {
     const result = DecimalValue.fromString('12345678901234567890.123')
       .multiply(DecimalValue.fromString('0.0007'))

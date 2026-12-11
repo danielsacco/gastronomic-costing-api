@@ -76,6 +76,329 @@ paths:
       security: *a2
       summary: Get a business the authenticated user belongs to
       tags: *a3
+  /api/v1/businesses/{businessId}/categories:
+    get:
+      operationId: CategoriesController_list
+      parameters:
+        - name: type
+          required: false
+          in: query
+          schema:
+            enum:
+              - INGREDIENT
+              - RECIPE
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryResponseDto"
+        "404": &a4
+          description: Business or category not found for the authenticated user.
+      security: &a5
+        - bearer: []
+      summary: List categories in a business
+      tags: &a6
+        - categories
+    post:
+      operationId: CategoriesController_create
+      parameters:
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a4
+        "409":
+          description: Category name and type already exist.
+      security: *a5
+      summary: Create a category in a business
+      tags: *a6
+  /api/v1/businesses/{businessId}/categories/{categoryId}:
+    get:
+      operationId: CategoriesController_get
+      parameters:
+        - name: categoryId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponseDto"
+        "404": *a4
+      security: *a5
+      summary: Get a category in a business
+      tags: *a6
+    patch:
+      operationId: CategoriesController_update
+      parameters:
+        - name: categoryId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a4
+        "409":
+          description: Category name and type already exist.
+      security: *a5
+      summary: Rename a category in a business
+      tags: *a6
+  /api/v1/businesses/{businessId}/ingredients:
+    get:
+      operationId: IngredientsController_list
+      parameters:
+        - name: asOf
+          required: false
+          in: query
+          schema:
+            format: date-time
+            type: string
+        - name: categoryId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IngredientResponseDto"
+        "404": &a7
+          description: Business, ingredient, or category not found for the user.
+      security: &a8
+        - bearer: []
+      summary: List business ingredients and applicable prices
+      tags: &a9
+        - ingredients
+    post:
+      operationId: IngredientsController_create
+      parameters:
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIngredientDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a7
+      security: *a8
+      summary: Create an ingredient and its initial package-price history entry
+      tags: *a9
+  /api/v1/businesses/{businessId}/ingredients/{ingredientId}:
+    get:
+      operationId: IngredientsController_get
+      parameters:
+        - name: asOf
+          required: false
+          in: query
+          schema:
+            format: date-time
+            type: string
+        - name: ingredientId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientResponseDto"
+        "404": *a7
+      security: *a8
+      summary: Get an ingredient and its applicable price
+      tags: *a9
+    patch:
+      operationId: IngredientsController_update
+      parameters:
+        - name: ingredientId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIngredientDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a7
+      security: *a8
+      summary: Update ingredient descriptive fields
+      tags: *a9
+  /api/v1/businesses/{businessId}/ingredients/{ingredientId}/prices:
+    get:
+      operationId: IngredientsController_listPriceHistory
+      parameters:
+        - name: ingredientId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IngredientPriceResponseDto"
+        "404": *a7
+      security: *a8
+      summary: List immutable ingredient price history
+      tags: *a9
+    post:
+      operationId: IngredientsController_addPrice
+      parameters:
+        - name: ingredientId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddIngredientPriceDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientPriceResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a7
+      security: *a8
+      summary: Append a new ingredient package-price version
+      tags: *a9
   /api/v1/health/live:
     get:
       operationId: HealthController_getLiveness
@@ -95,7 +418,7 @@ paths:
                     enum:
                       - ok
       summary: Check whether the API process is running
-      tags: &a4
+      tags: &a10
         - health
   /api/v1/health/ready:
     get:
@@ -118,7 +441,7 @@ paths:
         "503":
           description: PostgreSQL is unavailable.
       summary: Check whether the API can reach PostgreSQL
-      tags: *a4
+      tags: *a10
 info:
   title: Gastronomic Costing API
   description: Versioned API for gastronomic recipe costing.
@@ -187,3 +510,241 @@ components:
         - currencyCode
         - createdAt
         - role
+    CategoryResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Dry goods
+        type:
+          type: string
+          enum:
+            - INGREDIENT
+            - RECIPE
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - type
+        - createdAt
+        - updatedAt
+    CreateCategoryDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Dry goods
+          minLength: 1
+        type:
+          type: string
+          enum:
+            - INGREDIENT
+            - RECIPE
+      required:
+        - name
+        - type
+    UpdateCategoryDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Baking supplies
+          minLength: 1
+      required:
+        - name
+    IngredientPriceResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purchaseUnit:
+          type: string
+          enum: &a11
+            - kg
+            - g
+            - L
+            - mL
+            - cm³
+          example: kg
+        packageQuantity:
+          type: string
+          example: "1.5"
+        packagePrice:
+          type: string
+          example: "1250.00"
+        unitCost:
+          type: string
+          example: "833.333333333333333333"
+        currencyCode:
+          type: string
+          example: ARS
+        effectiveAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+        note:
+          type: string
+      required:
+        - id
+        - purchaseUnit
+        - packageQuantity
+        - packagePrice
+        - unitCost
+        - currencyCode
+        - effectiveAt
+        - createdAt
+    IngredientResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Bread flour
+        code:
+          type: string
+          nullable: true
+        brand:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        currentPrice:
+          nullable: true
+          description: Price effective at the requested as-of timestamp.
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/IngredientPriceResponseDto"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - code
+        - brand
+        - description
+        - categoryId
+        - currentPrice
+        - createdAt
+        - updatedAt
+    CreateIngredientDto:
+      type: object
+      properties:
+        purchaseUnit:
+          type: string
+          enum: *a11
+          example: kg
+        packageQuantity:
+          type: string
+          description: Package quantity; a positive decimal fitting NUMERIC(38,18).
+          example: "1.5"
+        packagePrice:
+          type: string
+          description: Total package price; a non-negative decimal fitting NUMERIC(38,18).
+          example: "1250.00"
+        effectiveAt:
+          type: string
+          format: date-time
+          description: Effective timestamp. Defaults to the current time.
+        source:
+          type: string
+          example: Supplier invoice 123
+        note:
+          type: string
+          example: Seasonal price
+        name:
+          type: string
+          example: Bread flour
+          minLength: 1
+        code:
+          type: string
+          example: FLOUR-001
+        brand:
+          type: string
+          example: Mill brand
+        description:
+          type: string
+          example: High-protein wheat flour
+        categoryId:
+          type: string
+          format: uuid
+      required:
+        - purchaseUnit
+        - packageQuantity
+        - packagePrice
+        - name
+    UpdateIngredientDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Bread flour
+          minLength: 1
+        code:
+          type: string
+          example: FLOUR-001
+          nullable: true
+        brand:
+          type: string
+          example: Mill brand
+          nullable: true
+        description:
+          type: string
+          example: High-protein wheat flour
+          nullable: true
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+    AddIngredientPriceDto:
+      type: object
+      properties:
+        purchaseUnit:
+          type: string
+          enum: *a11
+          example: kg
+        packageQuantity:
+          type: string
+          description: Package quantity; a positive decimal fitting NUMERIC(38,18).
+          example: "1.5"
+        packagePrice:
+          type: string
+          description: Total package price; a non-negative decimal fitting NUMERIC(38,18).
+          example: "1250.00"
+        effectiveAt:
+          type: string
+          format: date-time
+          description: Effective timestamp. Defaults to the current time.
+        source:
+          type: string
+          example: Supplier invoice 123
+        note:
+          type: string
+          example: Seasonal price
+      required:
+        - purchaseUnit
+        - packageQuantity
+        - packagePrice
