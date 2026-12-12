@@ -13,6 +13,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -53,6 +54,7 @@ export class BusinessesController {
 
   @Get(':businessId')
   @ApiOperation({ summary: 'Get a business the authenticated user belongs to' })
+  @ApiParam({ name: 'businessId', type: String, format: 'uuid' })
   @ApiOkResponse({ type: BusinessResponseDto })
   @ApiNotFoundResponse({ description: 'Business not found.' })
   get(

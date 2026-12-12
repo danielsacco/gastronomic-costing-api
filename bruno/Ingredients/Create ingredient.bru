@@ -1,0 +1,47 @@
+meta {
+  name: Create ingredient
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/ingredients
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "{{ingredientName}}",
+    "brand": "Bruno supplier",
+    "description": "Ingredient created from the Bruno collection",
+    "purchaseUnit": "kg",
+    "packageQuantity": "1.5",
+    "packagePrice": "1250.00",
+    "source": "Bruno example",
+    "note": "Initial package price"
+  }
+}
+
+script:pre-request {
+  bru.setVar("ingredientName", `Bruno ingredient ${new Date().toISOString()}`);
+}
+
+script:post-response {
+  if (res.status === 201 && typeof res.body?.id === "string") {
+    bru.setVar("ingredientId", res.body.id);
+  }
+}
+
+tests {
+  test("ingredient is created with its initial price", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.id).to.be.a("string").and.not.empty;
+    expect(res.body.currentPrice.packagePrice).to.equal("1250");
+  });
+}

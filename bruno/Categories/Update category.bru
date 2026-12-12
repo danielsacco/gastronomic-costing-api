@@ -1,0 +1,34 @@
+meta {
+  name: Update category
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/categories/{{categoryId}}
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "{{updatedCategoryName}}"
+  }
+}
+
+script:pre-request {
+  bru.setVar("updatedCategoryName", `Updated Bruno category ${new Date().toISOString()}`);
+}
+
+tests {
+  test("category is renamed", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.id).to.equal(bru.getVar("categoryId"));
+    expect(res.body.name).to.equal(bru.getVar("updatedCategoryName"));
+  });
+}

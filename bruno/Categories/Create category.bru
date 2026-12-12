@@ -1,0 +1,43 @@
+meta {
+  name: Create category
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/categories
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "{{categoryName}}",
+    "type": "INGREDIENT"
+  }
+}
+
+script:pre-request {
+  bru.setVar("categoryName", `Bruno ingredient category ${new Date().toISOString()}`);
+}
+
+script:post-response {
+  if (res.status === 201 && typeof res.body?.id === "string") {
+    bru.setVar("categoryId", res.body.id);
+  }
+}
+
+tests {
+  test("category is created", function() {
+    expect(res.status).to.equal(201);
+  });
+
+  test("response includes the category ID", function() {
+    expect(res.body.id).to.be.a("string").and.not.empty;
+  });
+}

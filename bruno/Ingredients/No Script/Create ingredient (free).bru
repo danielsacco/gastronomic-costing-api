@@ -1,0 +1,43 @@
+meta {
+  name: Create ingredient (free)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{freeBusinessId}}/ingredients
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "{{freeIngredientName}}",
+    "brand": "Dawam",
+    "description": "Harina de Sarraceno 15 kg.",
+    "purchaseUnit": "kg",
+    "packageQuantity": "20",
+    "packagePrice": "1250.00",
+    "source": "Dawam",
+    "note": "Precio inicial"
+  }
+}
+
+script:post-response {
+  if (res.status === 201 && typeof res.body?.id === "string") {
+    bru.setVar("freeIngredientId", res.body.id);
+  }
+}
+
+tests {
+  test("ingredient is created with its initial price", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.id).to.be.a("string").and.not.empty;
+    expect(res.body.currentPrice.packagePrice).to.equal("1250");
+  });
+}

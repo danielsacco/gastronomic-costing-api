@@ -551,6 +551,12 @@ describe('AppController (e2e)', () => {
         expect.objectContaining({ name: 'type', in: 'query' }),
       ]),
     );
+    expect(openApiDocument.paths['/api/v1/businesses'].get?.parameters).toEqual(
+      [],
+    );
+    expect(
+      openApiDocument.paths['/api/v1/businesses/{businessId}'].get?.parameters,
+    ).toEqual([expect.objectContaining({ name: 'businessId', in: 'path' })]);
     expect(
       openApiDocument.paths['/api/v1/businesses/{businessId}/ingredients'].get
         ?.parameters,
