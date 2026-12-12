@@ -76,17 +76,30 @@ describe('ingredient request DTOs', () => {
     await expect(validate(invalidUpdate)).resolves.toHaveLength(1);
   });
 
-  it('validates as-of timestamps and optional category filters', async () => {
+  it('validates as-of timestamps, archive filter, and optional category filters', async () => {
     const validQuery = plainToInstance(IngredientsQueryDto, {
       asOf: '2026-01-01T00:00:00Z',
+      includeArchived: 'true',
+    });
+    const falseArchiveQuery = plainToInstance(IngredientsQueryDto, {
+      includeArchived: 'false',
+    });
+    const booleanArchiveQuery = plainToInstance(IngredientsQueryDto, {
+      includeArchived: true,
     });
     const invalidQuery = plainToInstance(IngredientsQueryDto, {
       categoryId: 'not-a-uuid',
       asOf: '2026-01-01',
+      includeArchived: 'yes',
     });
 
     await expect(validate(validQuery)).resolves.toHaveLength(0);
-    await expect(validate(invalidQuery)).resolves.toHaveLength(2);
+    expect(validQuery.includeArchived).toBe(true);
+    await expect(validate(falseArchiveQuery)).resolves.toHaveLength(0);
+    expect(falseArchiveQuery.includeArchived).toBe(false);
+    await expect(validate(booleanArchiveQuery)).resolves.toHaveLength(0);
+    expect(booleanArchiveQuery.includeArchived).toBe(true);
+    await expect(validate(invalidQuery)).resolves.toHaveLength(3);
 
     const nonStringQuery = plainToInstance(IngredientsQueryDto, {
       asOf: 12,

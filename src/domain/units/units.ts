@@ -38,6 +38,31 @@ export function isMeasurementUnit(value: unknown): value is MeasurementUnit {
   return typeof value === 'string' && Object.hasOwn(unitDefinitions, value);
 }
 
+export function getMeasurementDimension(unit: string): MeasurementDimension {
+  if (!isMeasurementUnit(unit)) {
+    throw new UnsupportedMeasurementUnitError();
+  }
+
+  return unitDefinitions[unit].dimension;
+}
+
+export function getCompatibleMeasurementUnits(unit: string): MeasurementUnit[] {
+  const dimension = getMeasurementDimension(unit);
+
+  return measurementUnits.filter(
+    (candidate) => unitDefinitions[candidate].dimension === dimension,
+  );
+}
+
+export function areUnitsCompatible(
+  firstUnit: string,
+  secondUnit: string,
+): boolean {
+  return (
+    getMeasurementDimension(firstUnit) === getMeasurementDimension(secondUnit)
+  );
+}
+
 export function normalizeDecimalString(value: string): string {
   return DecimalValue.fromString(value).toString();
 }

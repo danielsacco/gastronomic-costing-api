@@ -44,10 +44,12 @@ describe('IngredientsService', () => {
   const ingredient = {
     id: ingredientId,
     name: 'Flour',
+    purchaseUnit: 'kg',
     code: null,
     brand: null,
     description: null,
     categoryId: null,
+    archivedAt: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-02T00:00:00.000Z'),
   };
@@ -102,6 +104,13 @@ describe('IngredientsService', () => {
 
     await expect(service.list(user, businessId, {})).resolves.toEqual([]);
     expect(ingredientFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { businessId, archivedAt: null },
+      }),
+    );
+
+    await service.list(user, businessId, { includeArchived: true });
+    expect(ingredientFindMany).toHaveBeenLastCalledWith(
       expect.objectContaining({ where: { businessId } }),
     );
   });
@@ -358,5 +367,111 @@ describe('IngredientsService', () => {
         ],
       }),
     );
+  });
+
+  it('lists compatible units anchored to the ingredient initial unit', async () => {
+    ingredientFindFirst.mockResolvedValueOnce(ingredient);
+    await expect(
+      service.getCompatibleUnits(user, businessId, ingredientId),
+    ).resolves.toEqual({ units: ['kg', 'g'] });
+
+    ingredientFindFirst.mockResolvedValueOnce({
+      ...ingredient,
+      purchaseUnit: 'L',
+    });
+    await expect(
+      service.getCompatibleUnits(user, businessId, ingredientId),
+    ).resolves.toEqual({ units: ['L', 'mL', 'cm³'] });
+  });
+
+  it('accepts compatible units and rejects incompatible units when adding prices', async () => {
+    ingredientFindFirst.mockResolvedValue(ingredient);
+    businessFindUnique.mockResolvedValue({ currencyCode: 'ARS' });
+    priceCreate.mockResolvedValue({
+      ...price,
+      packageUnit: 'g',
+      packageQuantity: '500',
+      packagePrice: '5',
+    });
+
+    await expect(
+      service.addPrice(user, businessId, ingredientId, {
+        purchaseUnit: 'g',
+        packageQuantity: '500',
+        packagePrice: '5',
+      }),
+    ).resolves.toMatchObject({ purchaseUnit: 'g' });
+
+    await expect(
+      service.addPrice(user, businessId, ingredientId, {
+        purchaseUnit: 'L',
+        packageQuantity: '1',
+        packagePrice: '10',
+      }),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Purchase unit must be compatible with the ingredient measurement dimension',
+      ),
+    );
+    expect(priceCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('archives and restores ingredients while blocking edits and new prices while archived', async () => {
+    const archivedAt = new Date('2026-01-03T00:00:00.000Z');
+    const archivedIngredient = { ...ingredient, archivedAt };
+
+    ingredientFindFirst.mockResolvedValueOnce(ingredient);
+    ingredientUpdate.mockResolvedValueOnce(archivedIngredient);
+    priceFindFirst.mockResolvedValueOnce(price);
+
+    await expect(
+      service.archive(user, businessId, ingredientId),
+    ).resolves.toMatchObject({
+      id: ingredientId,
+      archivedAt: archivedAt.toISOString(),
+    });
+
+    ingredientFindFirst.mockResolvedValueOnce(archivedIngredient);
+    priceFindFirst.mockResolvedValueOnce(price);
+    await expect(
+      service.archive(user, businessId, ingredientId),
+    ).resolves.toMatchObject({ archivedAt: archivedAt.toISOString() });
+    expect(ingredientUpdate).toHaveBeenCalledTimes(1);
+
+    ingredientFindFirst.mockResolvedValueOnce(archivedIngredient);
+    await expect(
+      service.update(user, businessId, ingredientId, { name: 'Renamed' }),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Archived ingredients cannot be modified until restored',
+      ),
+    );
+
+    ingredientFindFirst.mockResolvedValueOnce(archivedIngredient);
+    await expect(
+      service.addPrice(user, businessId, ingredientId, {
+        purchaseUnit: 'kg',
+        packageQuantity: '1',
+        packagePrice: '10',
+      }),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Archived ingredients cannot receive new prices until restored',
+      ),
+    );
+
+    ingredientFindFirst.mockResolvedValueOnce(archivedIngredient);
+    ingredientUpdate.mockResolvedValueOnce(ingredient);
+    priceFindFirst.mockResolvedValueOnce(price);
+    await expect(
+      service.restore(user, businessId, ingredientId),
+    ).resolves.toMatchObject({ id: ingredientId, archivedAt: null });
+
+    ingredientFindFirst.mockResolvedValueOnce(ingredient);
+    priceFindFirst.mockResolvedValueOnce(price);
+    await expect(
+      service.restore(user, businessId, ingredientId),
+    ).resolves.toMatchObject({ archivedAt: null });
+    expect(ingredientUpdate).toHaveBeenCalledTimes(2);
   });
 });

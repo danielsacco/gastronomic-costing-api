@@ -213,6 +213,11 @@ paths:
     get:
       operationId: IngredientsController_list
       parameters:
+        - name: includeArchived
+          required: false
+          in: query
+          schema:
+            type: boolean
         - name: asOf
           required: false
           in: query
@@ -336,11 +341,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IngredientResponseDto"
+        "400":
+          description: Update payload is empty or the ingredient is currently archived.
         "403":
           description: Viewer membership cannot write.
         "404": *a7
       security: *a8
       summary: Update ingredient descriptive fields
+      tags: *a9
+  /api/v1/businesses/{businessId}/ingredients/{ingredientId}/compatible-units:
+    get:
+      operationId: IngredientsController_getCompatibleUnits
+      parameters:
+        - name: ingredientId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompatibleUnitsResponseDto"
+        "404": *a7
+      security: *a8
+      summary: List measurement units compatible with this ingredient
+      tags: *a9
+  /api/v1/businesses/{businessId}/ingredients/{ingredientId}/archive:
+    post:
+      operationId: IngredientsController_archive
+      parameters:
+        - name: ingredientId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a7
+      security: *a8
+      summary: Archive an ingredient while preserving its price history
+      tags: *a9
+  /api/v1/businesses/{businessId}/ingredients/{ingredientId}/restore:
+    post:
+      operationId: IngredientsController_restore
+      parameters:
+        - name: ingredientId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a7
+      security: *a8
+      summary: Restore an archived ingredient
       tags: *a9
   /api/v1/businesses/{businessId}/ingredients/{ingredientId}/prices:
     get:
@@ -399,6 +491,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IngredientPriceResponseDto"
+        "400":
+          description: Purchase unit is incompatible with the ingredient or the ingredient
+            is archived.
         "403":
           description: Viewer membership cannot write.
         "404": *a7
@@ -621,6 +716,12 @@ components:
         name:
           type: string
           example: Bread flour
+        purchaseUnit:
+          type: string
+          enum: *a11
+          example: kg
+          description: Original purchase unit anchoring compatible measurement units for
+            this ingredient.
         code:
           type: string
           nullable: true
@@ -640,6 +741,10 @@ components:
           type: object
           allOf:
             - $ref: "#/components/schemas/IngredientPriceResponseDto"
+        archivedAt:
+          type: string
+          format: date-time
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -649,11 +754,13 @@ components:
       required:
         - id
         - name
+        - purchaseUnit
         - code
         - brand
         - description
         - categoryId
         - currentPrice
+        - archivedAt
         - createdAt
         - updatedAt
     CreateIngredientDto:
@@ -725,6 +832,19 @@ components:
           type: string
           format: uuid
           nullable: true
+    CompatibleUnitsResponseDto:
+      type: object
+      properties:
+        units:
+          type: array
+          example:
+            - kg
+            - g
+          items:
+            type: string
+            enum: *a11
+      required:
+        - units
     AddIngredientPriceDto:
       type: object
       properties:

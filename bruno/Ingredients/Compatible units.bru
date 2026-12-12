@@ -1,0 +1,22 @@
+meta {
+  name: Compatible units
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/ingredients/{{ingredientId}}/compatible-units
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("compatible units match ingredient dimension", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.units).to.deep.equal(["kg", "g"]);
+  });
+}
