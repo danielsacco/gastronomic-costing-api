@@ -62,7 +62,13 @@ paths:
   /api/v1/businesses/{businessId}:
     get:
       operationId: BusinessesController_get
-      parameters: []
+      parameters:
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
       responses:
         "200":
           description: ""

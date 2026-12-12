@@ -1,0 +1,33 @@
+meta {
+  name: Add price (free)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/ingredients/{{ingredientId}}/prices
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "purchaseUnit": "kg",
+    "packageQuantity": "1.5",
+    "packagePrice": "1395.00",
+    "source": "Bruno example",
+    "note": "Updated package price"
+  }
+}
+
+tests {
+  test("new ingredient price is added", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.packagePrice).to.equal("1395");
+  });
+}

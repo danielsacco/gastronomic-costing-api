@@ -1,0 +1,23 @@
+meta {
+  name: Update ingredient (free)
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/businesses/{{freeBusinessId}}/ingredients/{{freeIngredientId}}
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "description": "Ingredient updated from the Bruno collection",
+    "categoryId": "{{freeCategoryId}}"
+  }
+}

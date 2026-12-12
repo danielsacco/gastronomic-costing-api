@@ -1,0 +1,22 @@
+meta {
+  name: Get ingredient (free)
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/businesses/{{freeBusinessId}}/ingredients/{{freeIngredientId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("member can get their ingredient", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.id).to.equal(bru.getVar("ingredientId"));
+  });
+}

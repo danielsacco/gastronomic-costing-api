@@ -1,0 +1,22 @@
+meta {
+  name: List categories (free business)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/businesses/{{freeBusinessId}}/categories
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("category list returns 200", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body).to.be.an("array");
+  });
+}

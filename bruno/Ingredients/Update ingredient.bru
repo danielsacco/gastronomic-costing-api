@@ -1,0 +1,30 @@
+meta {
+  name: Update ingredient
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/ingredients/{{ingredientId}}
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "description": "Ingredient updated from the Bruno collection"
+  }
+}
+
+tests {
+  test("ingredient description is updated", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.id).to.equal(bru.getVar("ingredientId"));
+    expect(res.body.description).to.equal("Ingredient updated from the Bruno collection");
+  });
+}

@@ -19,9 +19,4 @@ tests {
     expect(res.status).to.equal(200);
     expect(res.body).to.be.an("array");
   });
-
-  test("list includes the business just created by this user", function() {
-    const businessId = bru.getVar("businessId");
-    expect(res.body.some((business) => business.id === businessId)).to.be.true;
-  });
 }

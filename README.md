@@ -48,6 +48,18 @@ detail endpoints return only businesses where the caller has a membership.
 Health endpoints remain public. Member management and role-based authorization
 for other business resources are still future implementation steps.
 
+## Business memberships
+
+Creating a user in the local Keycloak realm creates an identity only; it does
+not add that user to a business. At present, `POST /api/v1/businesses` creates
+the business and an Administrator membership for its creator, but there is no
+API endpoint or web workflow to add another user to an existing business or
+assign that user a membership role. Therefore, adding a Keycloak user alone
+cannot grant access to an existing business, and there is currently no
+supported procedure for associating another user with one. Do not treat
+Keycloak realm roles or direct database edits as a substitute for the
+unimplemented member-management flow.
+
 ## Manual API testing with Bruno
 
 The version-controlled collection is in [`bruno/`](./bruno/). It contains

@@ -41,5 +41,6 @@ download.
 ## Changes
 
 Keep PRs to one independently reviewable outcome. Update OpenAPI and its
-contract tests with endpoint changes. Add focused tests for new business rules
-and preserve tenant-isolation checks.
+contract tests with endpoint changes. Add or update the corresponding requests
+in the Bruno collection whenever the API changes. Add focused tests for new
+business rules and preserve tenant-isolation checks.

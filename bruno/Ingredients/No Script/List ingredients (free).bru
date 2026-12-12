@@ -1,0 +1,22 @@
+meta {
+  name: List ingredients (free)
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/businesses/{{freeBusinessId}}/ingredients
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("ingredient list returns 200", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body).to.be.an("array");
+  });
+}

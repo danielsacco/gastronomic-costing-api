@@ -1,0 +1,44 @@
+meta {
+  name: Create category (free business)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{freeBusinessId}}/categories
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "{{categoryName}}",
+    "type": "INGREDIENT"
+  }
+}
+
+vars:pre-request {
+  freeBusinessId: c40f581e-69c1-4c38-abae-beb878adbb9a
+  categoryName: Endulzantes
+}
+
+script:post-response {
+  if (res.status === 201 && typeof res.body?.id === "string") {
+    bru.setVar("categoryId", res.body.id);
+  }
+}
+
+tests {
+  test("category is created", function() {
+    expect(res.status).to.equal(201);
+  });
+
+  test("response includes the category ID", function() {
+    expect(res.body.id).to.be.a("string").and.not.empty;
+  });
+}
