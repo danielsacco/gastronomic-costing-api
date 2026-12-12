@@ -1,5 +1,8 @@
 import {
+  areUnitsCompatible,
   convertQuantity,
+  getCompatibleMeasurementUnits,
+  getMeasurementDimension,
   IncompatibleMeasurementUnitsError,
   InvalidDecimalValueError,
   isMeasurementUnit,
@@ -53,6 +56,22 @@ describe('measurement units', () => {
     );
     expect(() => normalizeDecimalString('not-a-number')).toThrow(
       InvalidDecimalValueError,
+    );
+  });
+
+  it('determines measurement dimensions and compatible units', () => {
+    expect(getMeasurementDimension('kg')).toBe('mass');
+    expect(getMeasurementDimension('cm³')).toBe('volume');
+    expect(getCompatibleMeasurementUnits('g')).toEqual(['kg', 'g']);
+    expect(getCompatibleMeasurementUnits('L')).toEqual(['L', 'mL', 'cm³']);
+    expect(areUnitsCompatible('kg', 'g')).toBe(true);
+    expect(areUnitsCompatible('L', 'cm³')).toBe(true);
+    expect(areUnitsCompatible('kg', 'L')).toBe(false);
+    expect(() => getCompatibleMeasurementUnits('oz')).toThrow(
+      UnsupportedMeasurementUnitError,
+    );
+    expect(() => areUnitsCompatible('kg', 'oz')).toThrow(
+      UnsupportedMeasurementUnitError,
     );
   });
 });

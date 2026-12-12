@@ -1,0 +1,30 @@
+meta {
+  name: Reject incompatible price
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/ingredients/{{ingredientId}}/prices
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "purchaseUnit": "L",
+    "packageQuantity": "1",
+    "packagePrice": "900.00"
+  }
+}
+
+tests {
+  test("incompatible purchase unit is rejected", function() {
+    expect(res.status).to.equal(400);
+  });
+}

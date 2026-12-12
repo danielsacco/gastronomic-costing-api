@@ -5,10 +5,16 @@ import {
 } from '@nestjs/common';
 import { CategoryType, Prisma } from '../generated/prisma/client';
 import { DecimalValue } from '../domain/decimal/decimal-value';
+import {
+  areUnitsCompatible,
+  getCompatibleMeasurementUnits,
+} from '../domain/units/units';
+import type { MeasurementUnit } from '../domain/units/units';
 import { BusinessAccessService } from '../businesses/business-access.service';
 import type { AuthenticatedUser } from '../auth/authenticated-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddIngredientPriceDto } from './add-ingredient-price.dto';
+import { CompatibleUnitsResponseDto } from './compatible-units-response.dto';
 import { CreateIngredientDto } from './create-ingredient.dto';
 import { IngredientPriceResponseDto } from './ingredient-price-response.dto';
 import { IngredientResponseDto } from './ingredient-response.dto';
@@ -19,10 +25,12 @@ import { UpdateIngredientDto } from './update-ingredient.dto';
 const ingredientSelect = {
   id: true,
   name: true,
+  purchaseUnit: true,
   code: true,
   brand: true,
   description: true,
   categoryId: true,
+  archivedAt: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.IngredientSelect;
@@ -62,6 +70,7 @@ export class IngredientsService {
     const ingredients = await this.prisma.ingredient.findMany({
       where: {
         businessId,
+        ...(query.includeArchived ? {} : { archivedAt: null }),
         ...(query.categoryId ? { categoryId: query.categoryId } : {}),
       },
       select: {
@@ -123,6 +132,7 @@ export class IngredientsService {
       data: {
         businessId,
         name: input.name,
+        purchaseUnit: input.purchaseUnit,
         code: input.code ?? null,
         brand: input.brand ?? null,
         description: input.description ?? null,
@@ -159,7 +169,12 @@ export class IngredientsService {
       );
     }
 
-    await this.findIngredient(businessId, ingredientId);
+    const existing = await this.findIngredient(businessId, ingredientId);
+    if (existing.archivedAt !== null) {
+      throw new BadRequestException(
+        'Archived ingredients cannot be modified until restored',
+      );
+    }
     if (input.categoryId) {
       await this.validateIngredientCategory(businessId, input.categoryId);
     }
@@ -193,7 +208,17 @@ export class IngredientsService {
     input: AddIngredientPriceDto,
   ): Promise<IngredientPriceResponseDto> {
     await this.businessAccess.requireWriter(businessId, user);
-    await this.findIngredient(businessId, ingredientId);
+    const ingredient = await this.findIngredient(businessId, ingredientId);
+    if (ingredient.archivedAt !== null) {
+      throw new BadRequestException(
+        'Archived ingredients cannot receive new prices until restored',
+      );
+    }
+    if (!areUnitsCompatible(ingredient.purchaseUnit, input.purchaseUnit)) {
+      throw new BadRequestException(
+        'Purchase unit must be compatible with the ingredient measurement dimension',
+      );
+    }
     const business = await this.prisma.business.findUnique({
       where: { id: businessId },
       select: { currencyCode: true },
@@ -216,6 +241,59 @@ export class IngredientsService {
     });
 
     return this.toPriceResponse(price);
+  }
+
+  async getCompatibleUnits(
+    user: AuthenticatedUser,
+    businessId: string,
+    ingredientId: string,
+  ): Promise<CompatibleUnitsResponseDto> {
+    await this.businessAccess.requireMember(businessId, user);
+    const ingredient = await this.findIngredient(businessId, ingredientId);
+
+    return {
+      units: getCompatibleMeasurementUnits(ingredient.purchaseUnit),
+    };
+  }
+
+  async archive(
+    user: AuthenticatedUser,
+    businessId: string,
+    ingredientId: string,
+  ): Promise<IngredientResponseDto> {
+    await this.businessAccess.requireWriter(businessId, user);
+    const ingredient = await this.findIngredient(businessId, ingredientId);
+    const updated =
+      ingredient.archivedAt === null
+        ? await this.prisma.ingredient.update({
+            where: { id: ingredientId },
+            data: { archivedAt: new Date() },
+            select: ingredientSelect,
+          })
+        : ingredient;
+    const currentPrice = await this.findPriceAt(ingredientId, new Date());
+
+    return this.toResponse(updated, currentPrice);
+  }
+
+  async restore(
+    user: AuthenticatedUser,
+    businessId: string,
+    ingredientId: string,
+  ): Promise<IngredientResponseDto> {
+    await this.businessAccess.requireWriter(businessId, user);
+    const ingredient = await this.findIngredient(businessId, ingredientId);
+    const updated =
+      ingredient.archivedAt === null
+        ? ingredient
+        : await this.prisma.ingredient.update({
+            where: { id: ingredientId },
+            data: { archivedAt: null },
+            select: ingredientSelect,
+          });
+    const currentPrice = await this.findPriceAt(ingredientId, new Date());
+
+    return this.toResponse(updated, currentPrice);
   }
 
   async listPriceHistory(
@@ -305,10 +383,14 @@ export class IngredientsService {
     return {
       id: ingredient.id,
       name: ingredient.name,
+      purchaseUnit: ingredient.purchaseUnit as MeasurementUnit,
       code: ingredient.code,
       brand: ingredient.brand,
       description: ingredient.description,
       categoryId: ingredient.categoryId,
+      archivedAt: ingredient.archivedAt
+        ? ingredient.archivedAt.toISOString()
+        : null,
       createdAt: ingredient.createdAt.toISOString(),
       updatedAt: ingredient.updatedAt.toISOString(),
       currentPrice: currentPrice ? this.toPriceResponse(currentPrice) : null,

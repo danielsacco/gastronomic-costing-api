@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -9,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
   ApiCreatedResponse,
@@ -23,6 +26,7 @@ import {
 import type { AuthenticatedUser } from '../auth/authenticated-user';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AddIngredientPriceDto } from './add-ingredient-price.dto';
+import { CompatibleUnitsResponseDto } from './compatible-units-response.dto';
 import { CreateIngredientDto } from './create-ingredient.dto';
 import { IngredientPriceResponseDto } from './ingredient-price-response.dto';
 import { IngredientResponseDto } from './ingredient-response.dto';
@@ -54,6 +58,11 @@ export class IngredientsController {
     required: false,
     type: String,
     format: 'date-time',
+  })
+  @ApiQuery({
+    name: 'includeArchived',
+    required: false,
+    type: Boolean,
   })
   list(
     @CurrentUser() user: AuthenticatedUser,
@@ -108,6 +117,10 @@ export class IngredientsController {
   @ApiOperation({ summary: 'Update ingredient descriptive fields' })
   @ApiBody({ type: UpdateIngredientDto })
   @ApiOkResponse({ type: IngredientResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Update payload is empty or the ingredient is currently archived.',
+  })
   @ApiForbiddenResponse({ description: 'Viewer membership cannot write.' })
   @ApiParam({ name: 'businessId', type: String, format: 'uuid' })
   @ApiParam({ name: 'ingredientId', type: String, format: 'uuid' })
@@ -123,6 +136,57 @@ export class IngredientsController {
       ingredientId,
       input,
     );
+  }
+
+  @Get(':ingredientId/compatible-units')
+  @ApiOperation({
+    summary: 'List measurement units compatible with this ingredient',
+  })
+  @ApiOkResponse({ type: CompatibleUnitsResponseDto })
+  @ApiParam({ name: 'businessId', type: String, format: 'uuid' })
+  @ApiParam({ name: 'ingredientId', type: String, format: 'uuid' })
+  getCompatibleUnits(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessId', new ParseUUIDPipe()) businessId: string,
+    @Param('ingredientId', new ParseUUIDPipe()) ingredientId: string,
+  ): Promise<CompatibleUnitsResponseDto> {
+    return this.ingredientsService.getCompatibleUnits(
+      user,
+      businessId,
+      ingredientId,
+    );
+  }
+
+  @Post(':ingredientId/archive')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Archive an ingredient while preserving its price history',
+  })
+  @ApiOkResponse({ type: IngredientResponseDto })
+  @ApiForbiddenResponse({ description: 'Viewer membership cannot write.' })
+  @ApiParam({ name: 'businessId', type: String, format: 'uuid' })
+  @ApiParam({ name: 'ingredientId', type: String, format: 'uuid' })
+  archive(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessId', new ParseUUIDPipe()) businessId: string,
+    @Param('ingredientId', new ParseUUIDPipe()) ingredientId: string,
+  ): Promise<IngredientResponseDto> {
+    return this.ingredientsService.archive(user, businessId, ingredientId);
+  }
+
+  @Post(':ingredientId/restore')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restore an archived ingredient' })
+  @ApiOkResponse({ type: IngredientResponseDto })
+  @ApiForbiddenResponse({ description: 'Viewer membership cannot write.' })
+  @ApiParam({ name: 'businessId', type: String, format: 'uuid' })
+  @ApiParam({ name: 'ingredientId', type: String, format: 'uuid' })
+  restore(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessId', new ParseUUIDPipe()) businessId: string,
+    @Param('ingredientId', new ParseUUIDPipe()) ingredientId: string,
+  ): Promise<IngredientResponseDto> {
+    return this.ingredientsService.restore(user, businessId, ingredientId);
   }
 
   @Get(':ingredientId/prices')
@@ -146,6 +210,10 @@ export class IngredientsController {
   @ApiOperation({ summary: 'Append a new ingredient package-price version' })
   @ApiBody({ type: AddIngredientPriceDto })
   @ApiCreatedResponse({ type: IngredientPriceResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Purchase unit is incompatible with the ingredient or the ingredient is archived.',
+  })
   @ApiForbiddenResponse({ description: 'Viewer membership cannot write.' })
   @ApiParam({ name: 'businessId', type: String, format: 'uuid' })
   @ApiParam({ name: 'ingredientId', type: String, format: 'uuid' })

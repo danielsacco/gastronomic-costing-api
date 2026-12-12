@@ -1,0 +1,23 @@
+meta {
+  name: Archive ingredient
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/ingredients/{{ingredientId}}/archive
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("ingredient is archived", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.id).to.equal(bru.getVar("ingredientId"));
+    expect(res.body.archivedAt).to.be.a("string").and.not.empty;
+  });
+}

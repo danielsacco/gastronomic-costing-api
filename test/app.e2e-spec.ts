@@ -34,7 +34,9 @@ type IngredientPriceResponse = {
 type IngredientResponse = {
   id: string;
   name: string;
+  purchaseUnit: string;
   categoryId: string | null;
+  archivedAt: string | null;
   currentPrice: IngredientPriceResponse | null;
 };
 
@@ -522,6 +524,152 @@ describe('AppController (e2e)', () => {
       });
   });
 
+  it('enforces compatible package units and supports ingredient archiving and restoration', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer archive-owner')
+      .send({ name: 'Archive bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessId = (business.body as BusinessResponse).id;
+
+    await app.get(PrismaService).businessMembership.create({
+      data: {
+        businessId,
+        userSubject: 'archive-viewer',
+        role: BusinessRole.VIEWER,
+      },
+    });
+
+    const ingredient = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/ingredients`)
+      .set('Authorization', 'Bearer archive-owner')
+      .send({
+        name: 'Whole milk',
+        purchaseUnit: 'L',
+        packageQuantity: '1',
+        packagePrice: '1500',
+      })
+      .expect(201);
+    const ingredientBody = ingredient.body as IngredientResponse;
+    expect(ingredientBody.purchaseUnit).toBe('L');
+    expect(ingredientBody.archivedAt).toBeNull();
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}/compatible-units`,
+      )
+      .set('Authorization', 'Bearer archive-viewer')
+      .expect(200)
+      .expect((response) => {
+        expect(response.body).toEqual({ units: ['L', 'mL', 'cm³'] });
+      });
+
+    await request(app.getHttpServer())
+      .post(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}/prices`,
+      )
+      .set('Authorization', 'Bearer archive-owner')
+      .send({
+        purchaseUnit: 'kg',
+        packageQuantity: '1',
+        packagePrice: '1600',
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}/prices`,
+      )
+      .set('Authorization', 'Bearer archive-owner')
+      .send({
+        purchaseUnit: 'mL',
+        packageQuantity: '500',
+        packagePrice: '800',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}/archive`,
+      )
+      .set('Authorization', 'Bearer archive-viewer')
+      .expect(403);
+
+    const archived = await request(app.getHttpServer())
+      .post(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}/archive`,
+      )
+      .set('Authorization', 'Bearer archive-owner')
+      .expect(200);
+    expect((archived.body as IngredientResponse).archivedAt).not.toBeNull();
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/ingredients`)
+      .set('Authorization', 'Bearer archive-owner')
+      .expect(200)
+      .expect((response) => {
+        expect(response.body).toEqual([]);
+      });
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/ingredients?includeArchived=true`)
+      .set('Authorization', 'Bearer archive-owner')
+      .expect(200)
+      .expect((response) => {
+        expect(
+          (response.body as IngredientResponse[]).map(({ id }) => id),
+        ).toEqual([ingredientBody.id]);
+      });
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}/prices`,
+      )
+      .set('Authorization', 'Bearer archive-viewer')
+      .expect(200)
+      .expect((response) => {
+        expect(response.body as IngredientPriceResponse[]).toHaveLength(2);
+      });
+
+    await request(app.getHttpServer())
+      .patch(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}`,
+      )
+      .set('Authorization', 'Bearer archive-owner')
+      .send({ name: 'Updated while archived' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}/prices`,
+      )
+      .set('Authorization', 'Bearer archive-owner')
+      .send({
+        purchaseUnit: 'L',
+        packageQuantity: '1',
+        packagePrice: '1700',
+      })
+      .expect(400);
+
+    const restored = await request(app.getHttpServer())
+      .post(
+        `/api/v1/businesses/${businessId}/ingredients/${ingredientBody.id}/restore`,
+      )
+      .set('Authorization', 'Bearer archive-owner')
+      .expect(200);
+    expect((restored.body as IngredientResponse).archivedAt).toBeNull();
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/ingredients`)
+      .set('Authorization', 'Bearer archive-owner')
+      .expect(200)
+      .expect((response) => {
+        expect(
+          (response.body as IngredientResponse[]).map(({ id }) => id),
+        ).toEqual([ingredientBody.id]);
+      });
+  });
+
   it('/api/openapi.json (GET)', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/openapi.json')
@@ -565,8 +713,29 @@ describe('AppController (e2e)', () => {
         expect.objectContaining({ name: 'businessId', in: 'path' }),
         expect.objectContaining({ name: 'categoryId', in: 'query' }),
         expect.objectContaining({ name: 'asOf', in: 'query' }),
+        expect.objectContaining({ name: 'includeArchived', in: 'query' }),
       ]),
     );
+    expect(
+      openApiDocument.paths[
+        '/api/v1/businesses/{businessId}/ingredients/{ingredientId}/compatible-units'
+      ].get?.parameters,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'businessId', in: 'path' }),
+        expect.objectContaining({ name: 'ingredientId', in: 'path' }),
+      ]),
+    );
+    expect(
+      openApiDocument.paths[
+        '/api/v1/businesses/{businessId}/ingredients/{ingredientId}/archive'
+      ],
+    ).toBeDefined();
+    expect(
+      openApiDocument.paths[
+        '/api/v1/businesses/{businessId}/ingredients/{ingredientId}/restore'
+      ],
+    ).toBeDefined();
   });
 
   afterEach(async () => {
