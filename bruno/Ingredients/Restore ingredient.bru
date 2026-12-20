@@ -1,0 +1,23 @@
+meta {
+  name: Restore ingredient
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/ingredients/{{ingredientId}}/restore
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("ingredient is restored", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.id).to.equal(bru.getVar("ingredientId"));
+    expect(res.body.archivedAt).to.equal(null);
+  });
+}

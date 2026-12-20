@@ -62,9 +62,11 @@ model Ingredient {
   businessId   String            @db.Uuid
   categoryId   String?           @db.Uuid
   name         String
+  purchaseUnit String            @db.VarChar(3)
   code         String?
   brand        String?
   description  String?
+  archivedAt   DateTime?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   business     Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -72,6 +74,7 @@ model Ingredient {
   priceHistory IngredientPrice[]
 
   @@index([businessId, name])
+  @@index([businessId, archivedAt, name])
   @@index([categoryId])
 }
 
