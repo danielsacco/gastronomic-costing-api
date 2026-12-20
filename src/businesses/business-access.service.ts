@@ -41,4 +41,16 @@ export class BusinessAccessService {
       throw new ForbiddenException('You cannot modify this business');
     }
   }
+
+  async requireAdministrator(
+    businessId: string,
+    user: AuthenticatedUser,
+  ): Promise<void> {
+    const role = await this.requireMember(businessId, user);
+    if (role !== BusinessRole.ADMINISTRATOR) {
+      throw new ForbiddenException(
+        'Only business administrators can perform this action',
+      );
+    }
+  }
 }

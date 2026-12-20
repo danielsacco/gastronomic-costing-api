@@ -82,6 +82,38 @@ paths:
       security: *a2
       summary: Get a business the authenticated user belongs to
       tags: *a3
+    patch:
+      operationId: BusinessesController_update
+      parameters:
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBusinessDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessResponseDto"
+        "400":
+          description: Update payload is empty or invalid.
+        "401": *a1
+        "403":
+          description: Only business administrators can modify business settings.
+        "404":
+          description: Business not found.
+      security: *a2
+      summary: Update business name or time zone (administrators only)
+      tags: *a3
   /api/v1/businesses/{businessId}/categories:
     get:
       operationId: CategoriesController_list
@@ -209,6 +241,99 @@ paths:
       security: *a5
       summary: Rename a category in a business
       tags: *a6
+  /api/v1/businesses/{businessId}/energy-rates:
+    get:
+      operationId: EnergyRatesController_listHistory
+      parameters:
+        - name: energyType
+          required: false
+          in: query
+          schema:
+            enum:
+              - ELECTRICITY
+              - GAS
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EnergyRateResponseDto"
+        "404": &a7
+          description: Business not found for the authenticated user.
+      security: &a8
+        - bearer: []
+      summary: List historical energy rates for a business
+      tags: &a9
+        - energy-rates
+    post:
+      operationId: EnergyRatesController_create
+      parameters:
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEnergyRateDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnergyRateResponseDto"
+        "400":
+          description: Rate value, energy type, or effectiveAt timestamp is invalid.
+        "403":
+          description: Only business administrators can create energy rates.
+        "404": *a7
+      security: *a8
+      summary: Append a new electricity or gas rate entry (administrators only)
+      tags: *a9
+  /api/v1/businesses/{businessId}/energy-rates/current:
+    get:
+      operationId: EnergyRatesController_getCurrent
+      parameters:
+        - name: asOf
+          required: false
+          in: query
+          schema:
+            format: date-time
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentEnergyRatesResponseDto"
+        "400":
+          description: Invalid asOf timestamp.
+        "404": *a7
+      security: *a8
+      summary: Resolve the electricity and gas rates effective at a given timestamp
+      tags: *a9
   /api/v1/businesses/{businessId}/ingredients:
     get:
       operationId: IngredientsController_list
@@ -245,12 +370,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/IngredientResponseDto"
-        "404": &a7
+        "404": &a10
           description: Business, ingredient, or category not found for the user.
-      security: &a8
+      security: &a11
         - bearer: []
       summary: List business ingredients and applicable prices
-      tags: &a9
+      tags: &a12
         - ingredients
     post:
       operationId: IngredientsController_create
@@ -276,10 +401,10 @@ paths:
                 $ref: "#/components/schemas/IngredientResponseDto"
         "403":
           description: Viewer membership cannot write.
-        "404": *a7
-      security: *a8
+        "404": *a10
+      security: *a11
       summary: Create an ingredient and its initial package-price history entry
-      tags: *a9
+      tags: *a12
   /api/v1/businesses/{businessId}/ingredients/{ingredientId}:
     get:
       operationId: IngredientsController_get
@@ -309,10 +434,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IngredientResponseDto"
-        "404": *a7
-      security: *a8
+        "404": *a10
+      security: *a11
       summary: Get an ingredient and its applicable price
-      tags: *a9
+      tags: *a12
     patch:
       operationId: IngredientsController_update
       parameters:
@@ -345,10 +470,10 @@ paths:
           description: Update payload is empty or the ingredient is currently archived.
         "403":
           description: Viewer membership cannot write.
-        "404": *a7
-      security: *a8
+        "404": *a10
+      security: *a11
       summary: Update ingredient descriptive fields
-      tags: *a9
+      tags: *a12
   /api/v1/businesses/{businessId}/ingredients/{ingredientId}/compatible-units:
     get:
       operationId: IngredientsController_getCompatibleUnits
@@ -372,10 +497,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CompatibleUnitsResponseDto"
-        "404": *a7
-      security: *a8
+        "404": *a10
+      security: *a11
       summary: List measurement units compatible with this ingredient
-      tags: *a9
+      tags: *a12
   /api/v1/businesses/{businessId}/ingredients/{ingredientId}/archive:
     post:
       operationId: IngredientsController_archive
@@ -401,10 +526,10 @@ paths:
                 $ref: "#/components/schemas/IngredientResponseDto"
         "403":
           description: Viewer membership cannot write.
-        "404": *a7
-      security: *a8
+        "404": *a10
+      security: *a11
       summary: Archive an ingredient while preserving its price history
-      tags: *a9
+      tags: *a12
   /api/v1/businesses/{businessId}/ingredients/{ingredientId}/restore:
     post:
       operationId: IngredientsController_restore
@@ -430,10 +555,10 @@ paths:
                 $ref: "#/components/schemas/IngredientResponseDto"
         "403":
           description: Viewer membership cannot write.
-        "404": *a7
-      security: *a8
+        "404": *a10
+      security: *a11
       summary: Restore an archived ingredient
-      tags: *a9
+      tags: *a12
   /api/v1/businesses/{businessId}/ingredients/{ingredientId}/prices:
     get:
       operationId: IngredientsController_listPriceHistory
@@ -459,10 +584,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/IngredientPriceResponseDto"
-        "404": *a7
-      security: *a8
+        "404": *a10
+      security: *a11
       summary: List immutable ingredient price history
-      tags: *a9
+      tags: *a12
     post:
       operationId: IngredientsController_addPrice
       parameters:
@@ -496,10 +621,10 @@ paths:
             is archived.
         "403":
           description: Viewer membership cannot write.
-        "404": *a7
-      security: *a8
+        "404": *a10
+      security: *a11
       summary: Append a new ingredient package-price version
-      tags: *a9
+      tags: *a12
   /api/v1/health/live:
     get:
       operationId: HealthController_getLiveness
@@ -519,7 +644,7 @@ paths:
                     enum:
                       - ok
       summary: Check whether the API process is running
-      tags: &a10
+      tags: &a13
         - health
   /api/v1/health/ready:
     get:
@@ -542,7 +667,7 @@ paths:
         "503":
           description: PostgreSQL is unavailable.
       summary: Check whether the API can reach PostgreSQL
-      tags: *a10
+      tags: *a13
 info:
   title: Gastronomic Costing API
   description: Versioned API for gastronomic recipe costing.
@@ -580,6 +705,11 @@ components:
           type: string
           description: Business currency as an ISO 4217 currency code.
           example: ARS
+        timeZone:
+          type: string
+          description: IANA time zone used to evaluate effective dates for this business.
+            Defaults to America/Argentina/Buenos_Aires.
+          example: America/Argentina/Buenos_Aires
       required:
         - name
         - currencyCode
@@ -596,6 +726,10 @@ components:
           type: string
           description: Business currency as an ISO 4217 currency code.
           example: ARS
+        timeZone:
+          type: string
+          description: IANA time zone for evaluating effective dates.
+          example: America/Argentina/Buenos_Aires
         createdAt:
           type: string
           format: date-time
@@ -609,8 +743,20 @@ components:
         - id
         - name
         - currencyCode
+        - timeZone
         - createdAt
         - role
+    UpdateBusinessDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: My bakery
+          minLength: 1
+        timeZone:
+          type: string
+          description: IANA time zone used to evaluate effective dates for this business.
+          example: America/Argentina/Buenos_Aires
     CategoryResponseDto:
       type: object
       properties:
@@ -661,6 +807,103 @@ components:
           minLength: 1
       required:
         - name
+    EnergyRateResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        energyType:
+          type: string
+          enum:
+            - ELECTRICITY
+            - GAS
+        unit:
+          type: string
+          enum:
+            - kWh
+            - m³
+          example: kWh
+        rate:
+          type: string
+          description: Normalized decimal rate per energy unit.
+          example: "142.5"
+        currencyCode:
+          type: string
+          example: ARS
+        provider:
+          type: string
+          example: Edenor
+        effectiveAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+          example: Summer tariff update
+      required:
+        - id
+        - energyType
+        - unit
+        - rate
+        - currencyCode
+        - effectiveAt
+        - createdAt
+    CurrentEnergyRatesResponseDto:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+          example: America/Argentina/Buenos_Aires
+        electricity:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/EnergyRateResponseDto"
+        gas:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/EnergyRateResponseDto"
+      required:
+        - asOf
+        - timeZone
+        - electricity
+        - gas
+    CreateEnergyRateDto:
+      type: object
+      properties:
+        energyType:
+          type: string
+          enum:
+            - ELECTRICITY
+            - GAS
+          example: ELECTRICITY
+        rate:
+          type: string
+          description: Tariff per kWh (electricity) or per m³ (gas); a non-negative
+            decimal fitting NUMERIC(38,18).
+          example: "142.50"
+        provider:
+          type: string
+          example: Edenor
+          description: Optional energy provider or service name.
+        effectiveAt:
+          type: string
+          format: date-time
+          description: Effective timestamp (offset-aware ISO date-time or local date-time
+            in the business time zone). Defaults to now.
+        note:
+          type: string
+          example: Summer tariff update
+      required:
+        - energyType
+        - rate
     IngredientPriceResponseDto:
       type: object
       properties:
@@ -669,7 +912,7 @@ components:
           format: uuid
         purchaseUnit:
           type: string
-          enum: &a11
+          enum: &a14
             - kg
             - g
             - L
@@ -718,7 +961,7 @@ components:
           example: Bread flour
         purchaseUnit:
           type: string
-          enum: *a11
+          enum: *a14
           example: kg
           description: Original purchase unit anchoring compatible measurement units for
             this ingredient.
@@ -768,7 +1011,7 @@ components:
       properties:
         purchaseUnit:
           type: string
-          enum: *a11
+          enum: *a14
           example: kg
         packageQuantity:
           type: string
@@ -842,7 +1085,7 @@ components:
             - g
           items:
             type: string
-            enum: *a11
+            enum: *a14
       required:
         - units
     AddIngredientPriceDto:
@@ -850,7 +1093,7 @@ components:
       properties:
         purchaseUnit:
           type: string
-          enum: *a11
+          enum: *a14
           example: kg
         packageQuantity:
           type: string

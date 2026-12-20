@@ -18,10 +18,16 @@ enum CategoryType {
   RECIPE
 }
 
+enum EnergyType {
+  ELECTRICITY
+  GAS
+}
+
 model Business {
   id               String               @id @default(uuid()) @db.Uuid
   name             String
   currencyCode     String               @db.VarChar(3)
+  timeZone         String               @default("America/Argentina/Buenos_Aires")
   createdBySubject String?
   createdByIssuer  String?
   createdAt        DateTime             @default(now())
@@ -29,6 +35,7 @@ model Business {
   memberships      BusinessMembership[]
   categories       Category[]
   ingredients      Ingredient[]
+  energyRates      EnergyRate[]
 }
 
 model BusinessMembership {
@@ -94,4 +101,22 @@ model IngredientPrice {
   ingredient       Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
 
   @@index([ingredientId, effectiveAt, createdAt])
+}
+
+model EnergyRate {
+  id               String     @id @default(uuid()) @db.Uuid
+  businessId       String     @db.Uuid
+  energyType       EnergyType
+  unit             String     @db.VarChar(8)
+  rate             Decimal    @db.Decimal(38, 18)
+  currencyCode     String     @db.VarChar(3)
+  provider         String?
+  effectiveAt      DateTime
+  createdAt        DateTime   @default(now())
+  createdBySubject String
+  createdByIssuer  String
+  note             String?
+  business         Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, energyType, effectiveAt, createdAt])
 }

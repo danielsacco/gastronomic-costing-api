@@ -1,0 +1,34 @@
+meta {
+  name: Create gas rate
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/energy-rates
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "energyType": "GAS",
+    "rate": "89.25",
+    "provider": "Metrogas",
+    "note": "Bruno example gas rate"
+  }
+}
+
+tests {
+  test("gas rate is created with m³ unit", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.energyType).to.equal("GAS");
+    expect(res.body.unit).to.equal("m³");
+    expect(res.body.rate).to.equal("89.25");
+  });
+}

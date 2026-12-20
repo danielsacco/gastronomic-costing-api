@@ -64,10 +64,10 @@ unimplemented member-management flow.
 
 The version-controlled collection is in [`bruno/`](./bruno/). It contains
 manual requests and response assertions for health, authentication, business
-creation/listing, categories, ingredients (including compatible units,
-incompatible-unit rejection, price history, archiving, and restoration), and a
-two-user tenant-isolation check. It does not contain test credentials, client
-secrets, or access tokens.
+creation/listing/settings, categories, ingredients (including compatible units,
+incompatible-unit rejection, price history, archiving, and restoration), energy
+rates (kWh/m³ history and current selection), and a two-user tenant-isolation
+check. It does not contain test credentials, client secrets, or access tokens.
 
 ### Start an isolated API database
 

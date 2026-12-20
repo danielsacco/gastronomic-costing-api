@@ -1,13 +1,31 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { BusinessRole } from '../generated/prisma/client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { BusinessRole, Prisma } from '../generated/prisma/client';
 import type { AuthenticatedUser } from '../auth/authenticated-user';
+import { defaultBusinessTimeZone } from '../domain/dates/date-time';
 import { PrismaService } from '../prisma/prisma.service';
+import { BusinessAccessService } from './business-access.service';
 import { BusinessResponseDto } from './business-response.dto';
 import { CreateBusinessDto } from './create-business.dto';
+import { UpdateBusinessDto } from './update-business.dto';
+
+const businessSelect = {
+  id: true,
+  name: true,
+  currencyCode: true,
+  timeZone: true,
+  createdAt: true,
+} satisfies Prisma.BusinessSelect;
 
 @Injectable()
 export class BusinessesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly businessAccess: BusinessAccessService,
+  ) {}
 
   async create(
     user: AuthenticatedUser,
@@ -17,6 +35,7 @@ export class BusinessesService {
       data: {
         name: input.name,
         currencyCode: input.currencyCode,
+        timeZone: input.timeZone ?? defaultBusinessTimeZone,
         createdBySubject: user.subject,
         createdByIssuer: user.issuer,
         memberships: {
@@ -26,12 +45,7 @@ export class BusinessesService {
           },
         },
       },
-      select: {
-        id: true,
-        name: true,
-        currencyCode: true,
-        createdAt: true,
-      },
+      select: businessSelect,
     });
 
     return this.toResponse(business, BusinessRole.ADMINISTRATOR);
@@ -43,12 +57,7 @@ export class BusinessesService {
       select: {
         role: true,
         business: {
-          select: {
-            id: true,
-            name: true,
-            currencyCode: true,
-            createdAt: true,
-          },
+          select: businessSelect,
         },
       },
       orderBy: { createdAt: 'asc' },
@@ -73,12 +82,7 @@ export class BusinessesService {
       select: {
         role: true,
         business: {
-          select: {
-            id: true,
-            name: true,
-            currencyCode: true,
-            createdAt: true,
-          },
+          select: businessSelect,
         },
       },
     });
@@ -90,19 +94,42 @@ export class BusinessesService {
     return this.toResponse(membership.business, membership.role);
   }
 
+  async update(
+    user: AuthenticatedUser,
+    businessId: string,
+    input: UpdateBusinessDto,
+  ): Promise<BusinessResponseDto> {
+    await this.businessAccess.requireAdministrator(businessId, user);
+    if (Object.values(input).every((value) => value === undefined)) {
+      throw new BadRequestException('At least one business field is required');
+    }
+
+    const data: Prisma.BusinessUpdateInput = {};
+    if (input.name !== undefined) {
+      data.name = input.name;
+    }
+    if (input.timeZone !== undefined) {
+      data.timeZone = input.timeZone;
+    }
+
+    const business = await this.prisma.business.update({
+      where: { id: businessId },
+      data,
+      select: businessSelect,
+    });
+
+    return this.toResponse(business, BusinessRole.ADMINISTRATOR);
+  }
+
   private toResponse(
-    business: {
-      id: string;
-      name: string;
-      currencyCode: string;
-      createdAt: Date;
-    },
+    business: Prisma.BusinessGetPayload<{ select: typeof businessSelect }>,
     role: BusinessRole,
   ): BusinessResponseDto {
     return {
       id: business.id,
       name: business.name,
       currencyCode: business.currencyCode,
+      timeZone: business.timeZone,
       createdAt: business.createdAt.toISOString(),
       role,
     };
