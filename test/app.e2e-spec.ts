@@ -5,13 +5,18 @@ import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { OidcTokenVerifier } from './../src/auth/oidc-token-verifier';
 import { configureApp } from './../src/app.setup';
-import { BusinessRole, CategoryType } from './../src/generated/prisma/client';
+import {
+  BusinessRole,
+  CategoryType,
+  EnergyType,
+} from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 type BusinessResponse = {
   id: string;
   name: string;
   currencyCode: string;
+  timeZone: string;
   createdAt: string;
   role: string;
 };
@@ -38,6 +43,25 @@ type IngredientResponse = {
   categoryId: string | null;
   archivedAt: string | null;
   currentPrice: IngredientPriceResponse | null;
+};
+
+type EnergyRateResponse = {
+  id: string;
+  energyType: EnergyType;
+  unit: string;
+  rate: string;
+  currencyCode: string;
+  provider?: string;
+  effectiveAt: string;
+  createdAt: string;
+  note?: string;
+};
+
+type CurrentEnergyRatesResponse = {
+  asOf: string;
+  timeZone: string;
+  electricity: EnergyRateResponse | null;
+  gas: EnergyRateResponse | null;
 };
 
 type OpenApiDocument = {
@@ -670,6 +694,142 @@ describe('AppController (e2e)', () => {
       });
   });
 
+  it('manages business time zone and historical electricity and gas rates for administrators only', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer energy-admin')
+      .send({ name: 'Energy bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessBody = business.body as BusinessResponse;
+    expect(businessBody.timeZone).toBe('America/Argentina/Buenos_Aires');
+
+    await app.get(PrismaService).businessMembership.createMany({
+      data: [
+        {
+          businessId: businessBody.id,
+          userSubject: 'energy-operator',
+          role: BusinessRole.OPERATOR,
+        },
+        {
+          businessId: businessBody.id,
+          userSubject: 'energy-viewer',
+          role: BusinessRole.VIEWER,
+        },
+      ],
+    });
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/businesses/${businessBody.id}`)
+      .set('Authorization', 'Bearer energy-operator')
+      .send({ timeZone: 'America/Argentina/Cordoba' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/businesses/${businessBody.id}`)
+      .set('Authorization', 'Bearer energy-admin')
+      .send({ timeZone: 'America/Argentina/Cordoba' })
+      .expect(200)
+      .expect((response) => {
+        expect((response.body as BusinessResponse).timeZone).toBe(
+          'America/Argentina/Cordoba',
+        );
+      });
+
+    for (const nonAdmin of ['energy-operator', 'energy-viewer']) {
+      await request(app.getHttpServer())
+        .post(`/api/v1/businesses/${businessBody.id}/energy-rates`)
+        .set('Authorization', `Bearer ${nonAdmin}`)
+        .send({ energyType: EnergyType.ELECTRICITY, rate: '120' })
+        .expect(403);
+    }
+
+    const electricityOld = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessBody.id}/energy-rates`)
+      .set('Authorization', 'Bearer energy-admin')
+      .send({
+        energyType: EnergyType.ELECTRICITY,
+        rate: '120.50',
+        provider: 'EPEC',
+        effectiveAt: '2026-12-01T10:00',
+        note: 'Initial tariff',
+      })
+      .expect(201);
+    expect(electricityOld.body as EnergyRateResponse).toMatchObject({
+      energyType: EnergyType.ELECTRICITY,
+      unit: 'kWh',
+      rate: '120.5',
+      currencyCode: 'ARS',
+      provider: 'EPEC',
+      effectiveAt: '2026-12-01T13:00:00.000Z',
+    });
+    expect(electricityOld.body).not.toHaveProperty('createdBySubject');
+    expect(electricityOld.body).not.toHaveProperty('createdByIssuer');
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessBody.id}/energy-rates`)
+      .set('Authorization', 'Bearer energy-admin')
+      .send({
+        energyType: EnergyType.ELECTRICITY,
+        rate: '155.75',
+        effectiveAt: '2026-12-28T00:00',
+        note: 'Future increase',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessBody.id}/energy-rates`)
+      .set('Authorization', 'Bearer energy-admin')
+      .send({
+        energyType: EnergyType.GAS,
+        rate: '75.25',
+        provider: 'Ecogas',
+        effectiveAt: '2026-12-05T08:00',
+      })
+      .expect(201)
+      .expect((response) => {
+        expect((response.body as EnergyRateResponse).unit).toBe('m³');
+      });
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessBody.id}/energy-rates/current?asOf=${encodeURIComponent('2026-12-15T12:00')}`,
+      )
+      .set('Authorization', 'Bearer energy-viewer')
+      .expect(200)
+      .expect((response) => {
+        const body = response.body as CurrentEnergyRatesResponse;
+        expect(body.timeZone).toBe('America/Argentina/Cordoba');
+        expect(body.electricity?.rate).toBe('120.5');
+        expect(body.gas?.rate).toBe('75.25');
+      });
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessBody.id}/energy-rates/current?asOf=${encodeURIComponent('2026-12-29T00:00')}`,
+      )
+      .set('Authorization', 'Bearer energy-operator')
+      .expect(200)
+      .expect((response) => {
+        const body = response.body as CurrentEnergyRatesResponse;
+        expect(body.electricity?.rate).toBe('155.75');
+      });
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/v1/businesses/${businessBody.id}/energy-rates?energyType=ELECTRICITY`,
+      )
+      .set('Authorization', 'Bearer energy-admin')
+      .expect(200)
+      .expect((response) => {
+        expect(response.body as EnergyRateResponse[]).toHaveLength(2);
+      });
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessBody.id}/energy-rates`)
+      .set('Authorization', 'Bearer unrelated-user')
+      .expect(404);
+  });
+
   it('/api/openapi.json (GET)', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/openapi.json')
@@ -705,6 +865,19 @@ describe('AppController (e2e)', () => {
     expect(
       openApiDocument.paths['/api/v1/businesses/{businessId}'].get?.parameters,
     ).toEqual([expect.objectContaining({ name: 'businessId', in: 'path' })]);
+    expect(
+      openApiDocument.paths['/api/v1/businesses/{businessId}/energy-rates'],
+    ).toBeDefined();
+    expect(
+      openApiDocument.paths[
+        '/api/v1/businesses/{businessId}/energy-rates/current'
+      ].get?.parameters,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'businessId', in: 'path' }),
+        expect.objectContaining({ name: 'asOf', in: 'query' }),
+      ]),
+    );
     expect(
       openApiDocument.paths['/api/v1/businesses/{businessId}/ingredients'].get
         ?.parameters,

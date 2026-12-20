@@ -4,12 +4,15 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
 } from '@nestjs/common';
 import {
-  ApiBody,
+  ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -22,6 +25,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { BusinessResponseDto } from './business-response.dto';
 import { BusinessesService } from './businesses.service';
 import { CreateBusinessDto } from './create-business.dto';
+import { UpdateBusinessDto } from './update-business.dto';
 
 @ApiTags('businesses')
 @ApiBearerAuth('bearer')
@@ -62,5 +66,27 @@ export class BusinessesController {
     @Param('businessId', new ParseUUIDPipe()) businessId: string,
   ): Promise<BusinessResponseDto> {
     return this.businessesService.getForUser(user, businessId);
+  }
+
+  @Patch(':businessId')
+  @ApiOperation({
+    summary: 'Update business name or time zone (administrators only)',
+  })
+  @ApiParam({ name: 'businessId', type: String, format: 'uuid' })
+  @ApiBody({ type: UpdateBusinessDto })
+  @ApiOkResponse({ type: BusinessResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Update payload is empty or invalid.',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only business administrators can modify business settings.',
+  })
+  @ApiNotFoundResponse({ description: 'Business not found.' })
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessId', new ParseUUIDPipe()) businessId: string,
+    @Body() input: UpdateBusinessDto,
+  ): Promise<BusinessResponseDto> {
+    return this.businessesService.update(user, businessId, input);
   }
 }

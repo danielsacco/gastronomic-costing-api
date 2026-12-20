@@ -60,4 +60,24 @@ describe('BusinessAccessService', () => {
       new ForbiddenException('You cannot modify this business'),
     );
   });
+
+  it('allows only administrators for administrator-only actions', async () => {
+    membershipFindUnique.mockResolvedValue({
+      role: BusinessRole.ADMINISTRATOR,
+    });
+    await expect(
+      service.requireAdministrator(businessId, user),
+    ).resolves.toBeUndefined();
+
+    for (const role of [BusinessRole.OPERATOR, BusinessRole.VIEWER]) {
+      membershipFindUnique.mockResolvedValue({ role });
+      await expect(
+        service.requireAdministrator(businessId, user),
+      ).rejects.toThrow(
+        new ForbiddenException(
+          'Only business administrators can perform this action',
+        ),
+      );
+    }
+  });
 });

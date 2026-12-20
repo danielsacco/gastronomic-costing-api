@@ -15,6 +15,13 @@ export class BusinessResponseDto {
   })
   currencyCode!: string;
 
+  @ApiProperty({
+    type: String,
+    description: 'IANA time zone for evaluating effective dates.',
+    example: 'America/Argentina/Buenos_Aires',
+  })
+  timeZone!: string;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 

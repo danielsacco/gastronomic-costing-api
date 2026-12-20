@@ -1,21 +1,28 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { jest } from '@jest/globals';
 import { BusinessRole } from '../generated/prisma/client';
+import { defaultBusinessTimeZone } from '../domain/dates/date-time';
 import type { PrismaService } from '../prisma/prisma.service';
+import type { BusinessAccessService } from './business-access.service';
 import { BusinessesService } from './businesses.service';
 
 describe('BusinessesService', () => {
   const businessCreate = jest.fn();
+  const businessUpdate = jest.fn();
   const membershipFindMany = jest.fn();
   const membershipFindUnique = jest.fn();
+  const requireAdministrator = jest.fn();
+  const businessAccess = {
+    requireAdministrator,
+  } as unknown as BusinessAccessService;
   const prisma = {
-    business: { create: businessCreate },
+    business: { create: businessCreate, update: businessUpdate },
     businessMembership: {
       findMany: membershipFindMany,
       findUnique: membershipFindUnique,
     },
   } as unknown as PrismaService;
-  const service = new BusinessesService(prisma);
+  const service = new BusinessesService(prisma, businessAccess);
   const user = {
     subject: 'user-123',
     issuer: 'https://identity.example.test/realm',
@@ -24,6 +31,7 @@ describe('BusinessesService', () => {
     id: '39bf15be-80ab-4b28-a1ef-0f7df0977d0f',
     name: 'My bakery',
     currencyCode: 'ARS',
+    timeZone: defaultBusinessTimeZone,
     createdAt: new Date('2026-12-10T12:00:00.000Z'),
   };
 
@@ -49,6 +57,7 @@ describe('BusinessesService', () => {
       data: {
         name: business.name,
         currencyCode: business.currencyCode,
+        timeZone: defaultBusinessTimeZone,
         createdBySubject: user.subject,
         createdByIssuer: user.issuer,
         memberships: {
@@ -58,8 +67,27 @@ describe('BusinessesService', () => {
           },
         },
       },
-      select: { id: true, name: true, currencyCode: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        currencyCode: true,
+        timeZone: true,
+        createdAt: true,
+      },
     });
+  });
+
+  it('creates a business with an explicit IANA time zone', async () => {
+    const madridBusiness = { ...business, timeZone: 'Europe/Madrid' };
+    businessCreate.mockResolvedValue(madridBusiness);
+
+    await expect(
+      service.create(user, {
+        name: business.name,
+        currencyCode: business.currencyCode,
+        timeZone: 'Europe/Madrid',
+      }),
+    ).resolves.toMatchObject({ timeZone: 'Europe/Madrid' });
   });
 
   it('lists only the authenticated user memberships', async () => {
@@ -114,5 +142,31 @@ describe('BusinessesService', () => {
     await expect(service.getForUser(user, business.id)).rejects.toThrow(
       new NotFoundException('Business not found'),
     );
+  });
+
+  it('updates business name and time zone for administrators only', async () => {
+    await expect(service.update(user, business.id, {})).rejects.toThrow(
+      new BadRequestException('At least one business field is required'),
+    );
+    expect(requireAdministrator).toHaveBeenCalledWith(business.id, user);
+    expect(businessUpdate).not.toHaveBeenCalled();
+
+    const updated = {
+      ...business,
+      name: 'Updated bakery',
+      timeZone: 'Europe/Madrid',
+    };
+    businessUpdate.mockResolvedValue(updated);
+
+    await expect(
+      service.update(user, business.id, {
+        name: 'Updated bakery',
+        timeZone: 'Europe/Madrid',
+      }),
+    ).resolves.toMatchObject({
+      name: 'Updated bakery',
+      timeZone: 'Europe/Madrid',
+      role: BusinessRole.ADMINISTRATOR,
+    });
   });
 });

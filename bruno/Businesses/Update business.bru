@@ -1,0 +1,29 @@
+meta {
+  name: Update business
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "timeZone": "America/Argentina/Buenos_Aires"
+  }
+}
+
+tests {
+  test("business timeZone is updated", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.timeZone).to.equal("America/Argentina/Buenos_Aires");
+  });
+}
