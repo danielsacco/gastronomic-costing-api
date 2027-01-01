@@ -36,6 +36,7 @@ model Business {
   categories       Category[]
   ingredients      Ingredient[]
   energyRates      EnergyRate[]
+  recipes          Recipe[]
 }
 
 model BusinessMembership {
@@ -59,6 +60,7 @@ model Category {
   updatedAt   DateTime     @updatedAt
   business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
   ingredients Ingredient[]
+  recipes     Recipe[]
 
   @@unique([businessId, type, name])
   @@index([businessId, type])
@@ -79,6 +81,7 @@ model Ingredient {
   business     Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
   category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   priceHistory IngredientPrice[]
+  recipeItems  RecipeIngredient[]
 
   @@index([businessId, name])
   @@index([businessId, archivedAt, name])
@@ -119,4 +122,62 @@ model EnergyRate {
   business         Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@index([businessId, energyType, effectiveAt, createdAt])
+}
+
+model Recipe {
+  id            String             @id @default(uuid()) @db.Uuid
+  businessId    String             @db.Uuid
+  categoryId    String?            @db.Uuid
+  name          String
+  description   String
+  servingYield  Decimal            @db.Decimal(38, 18)
+  notes         String?
+  archivedAt    DateTime?
+  imageKey      String?            @unique
+  imageMimeType String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  business      Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category      Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  ingredients   RecipeIngredient[]
+  steps         RecipeStep[]
+  expenses      RecipeExpense[]
+
+  @@index([businessId, archivedAt, name])
+  @@index([categoryId])
+}
+
+model RecipeIngredient {
+  id             String     @id @default(uuid()) @db.Uuid
+  recipeId       String     @db.Uuid
+  ingredientId   String     @db.Uuid
+  quantity       Decimal    @db.Decimal(38, 18)
+  unit           String     @db.VarChar(3)
+  position       Int
+  recipe         Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient     Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@unique([recipeId, position])
+  @@index([ingredientId])
+}
+
+model RecipeStep {
+  id          String @id @default(uuid()) @db.Uuid
+  recipeId    String @db.Uuid
+  instruction String
+  position    Int
+  recipe      Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, position])
+}
+
+model RecipeExpense {
+  id          String  @id @default(uuid()) @db.Uuid
+  recipeId    String  @db.Uuid
+  description String
+  amount      Decimal @db.Decimal(38, 18)
+  position    Int
+  recipe      Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, position])
 }
