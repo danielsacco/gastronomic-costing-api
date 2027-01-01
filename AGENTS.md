@@ -29,6 +29,9 @@ download.
 - Keep unit conversions exact and reject conversions between mass and volume.
 - Preserve full intermediate precision until a calculation explicitly rounds.
 - Use transactions for compound persistence operations.
+- Recipe image files use local development storage only. Production startup
+  intentionally fails until a private production storage provider is
+  implemented and configured; never expose stored recipe images publicly.
 - Run `npm run format:check`, `npm run lint`, `npm run build`,
   `npm run test:cov`, and `npm run test:e2e` before opening a PR.
 - Unit coverage thresholds are greater than 80% for lines, statements,

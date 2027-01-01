@@ -1,0 +1,57 @@
+meta {
+  name: Create recipe
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/recipes
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "name": "{{recipeName}}",
+    "description": "A recipe created by the Bruno collection",
+    "servingYield": "8",
+    "ingredients": [
+      {
+        "ingredientId": "{{ingredientId}}",
+        "quantity": "1",
+        "unit": "kg"
+      }
+    ],
+    "steps": [
+      { "instruction": "Combine the ingredients." },
+      { "instruction": "Bake until done." }
+    ],
+    "expenses": [
+      { "description": "Packaging", "amount": "0" }
+    ]
+  }
+}
+
+script:pre-request {
+  bru.setVar("recipeName", `Bruno recipe ${new Date().toISOString()}`);
+}
+
+script:post-response {
+  if (res.status === 201 && typeof res.body?.id === "string") {
+    bru.setVar("recipeId", res.body.id);
+  }
+}
+
+tests {
+  test("recipe contents are created in order", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.ingredients[0].quantity).to.equal("1");
+    expect(res.body.steps[0].position).to.equal(0);
+    expect(res.body.expenses[0].amount).to.equal("0");
+  });
+}

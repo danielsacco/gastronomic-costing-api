@@ -1,0 +1,35 @@
+meta {
+  name: Update recipe
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/recipes/{{recipeId}}
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{accessToken}}
+}
+
+body:json {
+  {
+    "description": "Updated recipe description",
+    "servingYield": "10",
+    "expenses": [
+      { "description": "Packaging", "amount": "25.50" }
+    ]
+  }
+}
+
+tests {
+  test("recipe values are updated without losing other contents", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.servingYield).to.equal("10");
+    expect(res.body.expenses[0].amount).to.equal("25.5");
+    expect(res.body.ingredients).to.be.an("array").with.lengthOf(1);
+  });
+}
