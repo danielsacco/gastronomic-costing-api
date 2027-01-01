@@ -45,6 +45,25 @@ type IngredientResponse = {
   currentPrice: IngredientPriceResponse | null;
 };
 
+type RecipeResponse = {
+  id: string;
+  businessId: string;
+  categoryId: string | null;
+  name: string;
+  servingYield: string;
+  archivedAt: string | null;
+  imageUrl: string | null;
+  ingredients: {
+    ingredientId: string;
+    ingredientName: string;
+    quantity: string;
+    unit: string;
+    position: number;
+  }[];
+  steps: { instruction: string; position: number }[];
+  expenses: { description: string; amount: string; position: number }[];
+};
+
 type EnergyRateResponse = {
   id: string;
   energyType: EnergyType;
@@ -97,6 +116,7 @@ describe('AppController (e2e)', () => {
     await app.init();
     const prisma = app.get(PrismaService);
     await prisma.ingredientPrice.deleteMany();
+    await prisma.recipe.deleteMany();
     await prisma.business.deleteMany();
   });
 
@@ -274,6 +294,244 @@ describe('AppController (e2e)', () => {
       .set('Authorization', 'Bearer category-owner')
       .send({ name: 'Baking supplies', type: CategoryType.INGREDIENT })
       .expect(409);
+  });
+
+  it('creates and updates recipes with tenant-safe relationships and exact decimal values', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer recipe-owner')
+      .send({ name: 'Recipe bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessId = (business.body as BusinessResponse).id;
+    const prisma = app.get(PrismaService);
+    await prisma.businessMembership.create({
+      data: {
+        businessId,
+        userSubject: 'recipe-viewer',
+        role: BusinessRole.VIEWER,
+      },
+    });
+
+    const category = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/categories`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .send({ name: 'Breads', type: CategoryType.RECIPE })
+      .expect(201);
+    const ingredient = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/ingredients`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .send({
+        name: 'Flour',
+        purchaseUnit: 'kg',
+        packageQuantity: '1',
+        packagePrice: '100',
+      })
+      .expect(201);
+
+    const created = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/recipes`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .send({
+        name: '  Country bread  ',
+        description: 'A simple loaf',
+        servingYield: '8',
+        categoryId: (category.body as CategoryResponse).id,
+        notes: 'Keep covered',
+        ingredients: [
+          {
+            ingredientId: (ingredient.body as IngredientResponse).id,
+            quantity: '250.125',
+            unit: 'g',
+          },
+        ],
+        steps: [{ instruction: 'Mix ingredients.' }, { instruction: 'Bake.' }],
+        expenses: [{ description: 'Packaging', amount: '0' }],
+      })
+      .expect(201);
+    const recipe = created.body as RecipeResponse;
+    expect(recipe).toMatchObject({
+      name: 'Country bread',
+      categoryId: (category.body as CategoryResponse).id,
+      servingYield: '8',
+      imageUrl: null,
+      ingredients: [
+        {
+          ingredientName: 'Flour',
+          quantity: '250.125',
+          unit: 'g',
+          position: 0,
+        },
+      ],
+      steps: [
+        { instruction: 'Mix ingredients.', position: 0 },
+        { instruction: 'Bake.', position: 1 },
+      ],
+      expenses: [{ description: 'Packaging', amount: '0', position: 0 }],
+    });
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/recipes`)
+      .set('Authorization', 'Bearer recipe-viewer')
+      .expect(200)
+      .expect([recipe]);
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/recipes`)
+      .set('Authorization', 'Bearer recipe-viewer')
+      .send({
+        name: 'Viewer recipe',
+        description: 'Viewer description',
+        servingYield: '1',
+        ingredients: [],
+        steps: [],
+        expenses: [],
+      })
+      .expect(403);
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/recipes/${recipe.id}`)
+      .set('Authorization', 'Bearer unrelated-recipe-user')
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/businesses/${businessId}/recipes/${recipe.id}`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .send({
+        servingYield: '0',
+        ingredients: [
+          {
+            ingredientId: (ingredient.body as IngredientResponse).id,
+            quantity: '1',
+            unit: 'L',
+          },
+        ],
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/businesses/${businessId}/recipes/${recipe.id}`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .send({
+        name: 'Country bread, updated',
+        servingYield: '10',
+        expenses: [{ description: 'Box', amount: '12.25' }],
+      })
+      .expect(200)
+      .expect((response) => {
+        expect(response.body as RecipeResponse).toMatchObject({
+          name: 'Country bread, updated',
+          servingYield: '10',
+          ingredients: recipe.ingredients,
+          expenses: [{ description: 'Box', amount: '12.25', position: 0 }],
+        });
+      });
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/recipes/${recipe.id}/archive`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .expect(200)
+      .expect((response) => {
+        expect((response.body as RecipeResponse).archivedAt).not.toBeNull();
+      });
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/recipes`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .expect(200)
+      .expect([]);
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/recipes?includeArchived=true`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .expect(200)
+      .expect((response) => {
+        expect((response.body as RecipeResponse[]).map(({ id }) => id)).toEqual(
+          [recipe.id],
+        );
+      });
+    await request(app.getHttpServer())
+      .patch(`/api/v1/businesses/${businessId}/recipes/${recipe.id}`)
+      .set('Authorization', 'Bearer recipe-owner')
+      .send({ name: 'Cannot edit' })
+      .expect(400);
+  });
+
+  it('validates expenses and keeps recipe images private to business members', async () => {
+    const business = await request(app.getHttpServer())
+      .post('/api/v1/businesses')
+      .set('Authorization', 'Bearer image-owner')
+      .send({ name: 'Image bakery', currencyCode: 'ARS' })
+      .expect(201);
+    const businessId = (business.body as BusinessResponse).id;
+    await app.get(PrismaService).businessMembership.create({
+      data: {
+        businessId,
+        userSubject: 'image-viewer',
+        role: BusinessRole.VIEWER,
+      },
+    });
+
+    const invalidRecipeResponse = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/recipes`)
+      .set('Authorization', 'Bearer image-owner')
+      .send({
+        name: 'Image recipe',
+        description: 'Image description',
+        servingYield: '1',
+        ingredients: [],
+        steps: [],
+        expenses: [{ description: 'Cost', amount: '-0.01' }],
+      })
+      .expect(400);
+    expect(
+      (invalidRecipeResponse.body as { message: string[] }).message,
+    ).toEqual(
+      expect.arrayContaining([expect.stringContaining('NUMERIC(38,18)')]),
+    );
+
+    const created = await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/recipes`)
+      .set('Authorization', 'Bearer image-owner')
+      .send({
+        name: 'Image recipe',
+        description: 'Image description',
+        servingYield: '1',
+        ingredients: [],
+        steps: [],
+        expenses: [],
+      })
+      .expect(201);
+    const recipeId = (created.body as RecipeResponse).id;
+    const png = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00,
+    ]);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/recipes/${recipeId}/image`)
+      .set('Authorization', 'Bearer image-owner')
+      .attach('image', png, {
+        filename: 'recipe.png',
+        contentType: 'image/png',
+      })
+      .expect(201)
+      .expect((response) => {
+        expect((response.body as RecipeResponse).imageUrl).toContain(
+          `/recipes/${recipeId}/image`,
+        );
+      });
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/recipes/${recipeId}/image`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/recipes/${recipeId}/image`)
+      .set('Authorization', 'Bearer unrelated-image-user')
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`/api/v1/businesses/${businessId}/recipes/${recipeId}/image`)
+      .set('Authorization', 'Bearer image-viewer')
+      .expect(200)
+      .expect('Content-Type', /image\/png/)
+      .expect(png);
+    await request(app.getHttpServer())
+      .post(`/api/v1/businesses/${businessId}/recipes/${recipeId}/image/remove`)
+      .set('Authorization', 'Bearer image-owner')
+      .expect(200);
   });
 
   it('enforces business membership and viewer write restrictions', async () => {
@@ -907,6 +1165,14 @@ describe('AppController (e2e)', () => {
     expect(
       openApiDocument.paths[
         '/api/v1/businesses/{businessId}/ingredients/{ingredientId}/restore'
+      ],
+    ).toBeDefined();
+    expect(
+      openApiDocument.paths['/api/v1/businesses/{businessId}/recipes'],
+    ).toBeDefined();
+    expect(
+      openApiDocument.paths[
+        '/api/v1/businesses/{businessId}/recipes/{recipeId}/image'
       ],
     ).toBeDefined();
   });

@@ -625,6 +625,268 @@ paths:
       security: *a11
       summary: Append a new ingredient package-price version
       tags: *a12
+  /api/v1/businesses/{businessId}/recipes:
+    get:
+      operationId: RecipesController_list
+      parameters:
+        - name: includeArchived
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecipeResponseDto"
+        "404": &a13
+          description: Business, recipe, category, or ingredient not found for the user.
+      security: &a14
+        - bearer: []
+      summary: List recipes in a business
+      tags: &a15
+        - recipes
+    post:
+      operationId: RecipesController_create
+      parameters:
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRecipeDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeResponseDto"
+        "400":
+          description: Recipe yield, ingredient quantities, units, or expense amounts are
+            invalid.
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a13
+      security: *a14
+      summary: Create a recipe and its ordered contents
+      tags: *a15
+  /api/v1/businesses/{businessId}/recipes/{recipeId}/image:
+    get:
+      operationId: RecipesController_getImage
+      parameters:
+        - name: recipeId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: Recipe image for an authorized business member.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404": *a13
+      security: *a14
+      summary: Download a private recipe image
+      tags: *a15
+    post:
+      operationId: RecipesController_uploadImage
+      parameters:
+        - name: recipeId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeResponseDto"
+        "400":
+          description: Image must be a JPEG, PNG, or WebP file up to 5 MiB.
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a13
+      security: *a14
+      summary: Upload a private recipe image
+      tags: *a15
+  /api/v1/businesses/{businessId}/recipes/{recipeId}:
+    get:
+      operationId: RecipesController_get
+      parameters:
+        - name: recipeId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeResponseDto"
+        "404": *a13
+      security: *a14
+      summary: Get a recipe and its ordered contents
+      tags: *a15
+    patch:
+      operationId: RecipesController_update
+      parameters:
+        - name: recipeId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRecipeDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeResponseDto"
+        "400":
+          description: Recipe update is empty, the recipe is archived, or a relationship
+            or value is invalid.
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a13
+      security: *a14
+      summary: Update recipe fields and optionally replace ordered contents
+      tags: *a15
+  /api/v1/businesses/{businessId}/recipes/{recipeId}/archive:
+    post:
+      operationId: RecipesController_archive
+      parameters:
+        - name: recipeId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a13
+      security: *a14
+      summary: Archive a recipe without deleting its contents
+      tags: *a15
+  /api/v1/businesses/{businessId}/recipes/{recipeId}/image/remove:
+    post:
+      operationId: RecipesController_removeImage
+      parameters:
+        - name: recipeId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: businessId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeResponseDto"
+        "403":
+          description: Viewer membership cannot write.
+        "404": *a13
+      security: *a14
+      summary: Remove a recipe image
+      tags: *a15
   /api/v1/health/live:
     get:
       operationId: HealthController_getLiveness
@@ -644,7 +906,7 @@ paths:
                     enum:
                       - ok
       summary: Check whether the API process is running
-      tags: &a13
+      tags: &a16
         - health
   /api/v1/health/ready:
     get:
@@ -667,7 +929,7 @@ paths:
         "503":
           description: PostgreSQL is unavailable.
       summary: Check whether the API can reach PostgreSQL
-      tags: *a13
+      tags: *a16
 info:
   title: Gastronomic Costing API
   description: Versioned API for gastronomic recipe costing.
@@ -912,7 +1174,7 @@ components:
           format: uuid
         purchaseUnit:
           type: string
-          enum: &a14
+          enum: &a17
             - kg
             - g
             - L
@@ -961,7 +1223,7 @@ components:
           example: Bread flour
         purchaseUnit:
           type: string
-          enum: *a14
+          enum: *a17
           example: kg
           description: Original purchase unit anchoring compatible measurement units for
             this ingredient.
@@ -1011,7 +1273,7 @@ components:
       properties:
         purchaseUnit:
           type: string
-          enum: *a14
+          enum: *a17
           example: kg
         packageQuantity:
           type: string
@@ -1085,7 +1347,7 @@ components:
             - g
           items:
             type: string
-            enum: *a14
+            enum: *a17
       required:
         - units
     AddIngredientPriceDto:
@@ -1093,7 +1355,7 @@ components:
       properties:
         purchaseUnit:
           type: string
-          enum: *a14
+          enum: *a17
           example: kg
         packageQuantity:
           type: string
@@ -1117,3 +1379,232 @@ components:
         - purchaseUnit
         - packageQuantity
         - packagePrice
+    RecipeIngredientResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        ingredientId:
+          type: string
+          format: uuid
+        ingredientName:
+          type: string
+        quantity:
+          type: string
+        unit:
+          type: string
+          enum: *a17
+        position:
+          type: number
+      required:
+        - id
+        - ingredientId
+        - ingredientName
+        - quantity
+        - unit
+        - position
+    RecipeStepResponseDto:
+      type: object
+      properties:
+        instruction:
+          type: string
+        position:
+          type: number
+      required:
+        - instruction
+        - position
+    RecipeExpenseResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        amount:
+          type: string
+        position:
+          type: number
+      required:
+        - id
+        - description
+        - amount
+        - position
+    RecipeResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        businessId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        description:
+          type: string
+        servingYield:
+          type: string
+        notes:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          nullable: true
+          format: uri-reference
+        archivedAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeIngredientResponseDto"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeStepResponseDto"
+        expenses:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeExpenseResponseDto"
+      required:
+        - id
+        - businessId
+        - categoryId
+        - name
+        - description
+        - servingYield
+        - notes
+        - imageUrl
+        - archivedAt
+        - createdAt
+        - updatedAt
+        - ingredients
+        - steps
+        - expenses
+    RecipeIngredientInputDto:
+      type: object
+      properties:
+        ingredientId:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          description: Positive usage quantity, represented as a decimal string.
+          example: "250"
+        unit:
+          type: string
+          enum: *a17
+      required:
+        - ingredientId
+        - quantity
+        - unit
+    RecipeStepInputDto:
+      type: object
+      properties:
+        instruction:
+          type: string
+          minLength: 1
+          example: Preheat the oven.
+      required:
+        - instruction
+    RecipeExpenseInputDto:
+      type: object
+      properties:
+        description:
+          type: string
+          minLength: 1
+          example: Packaging
+        amount:
+          type: string
+          description: Non-negative amount in the business currency.
+          example: "125.50"
+      required:
+        - description
+        - amount
+    CreateRecipeDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        servingYield:
+          type: string
+          example: "8"
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+          maxLength: 5000
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeIngredientInputDto"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeStepInputDto"
+        expenses:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeExpenseInputDto"
+      required:
+        - name
+        - description
+        - servingYield
+        - ingredients
+        - steps
+        - expenses
+    UpdateRecipeDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        servingYield:
+          type: string
+          example: "8"
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+          maxLength: 5000
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeIngredientInputDto"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeStepInputDto"
+        expenses:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeExpenseInputDto"

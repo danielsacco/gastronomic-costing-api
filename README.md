@@ -45,8 +45,24 @@ tokens and exposes `GET /api/v1/auth/me` to confirm the authenticated identity.
 Authenticated users can create a business with an explicit ISO 4217 currency
 code; its creator receives the Administrator membership. Business list and
 detail endpoints return only businesses where the caller has a membership.
-Health endpoints remain public. Member management and role-based authorization
-for other business resources are still future implementation steps.
+Health endpoints remain public. Business-scoped catalog and recipe resources
+enforce membership and Viewer write restrictions. Member management remains a
+future implementation step.
+
+## Recipes
+
+Recipe endpoints support tenant-scoped listing, creation, viewing, updates,
+archiving, ordered ingredients, preparation steps, and additional expenses.
+Ingredient, category, measurement-unit, yield, and expense rules are validated
+by the API. Expense amounts are non-negative decimal strings in the business
+currency; zero is allowed.
+
+Recipe images are stored under `.local-data/recipe-images` by default (or the
+development-only `RECIPE_IMAGE_STORAGE_PATH` override), outside the public web
+root. Only JPEG, PNG, and WebP files up to 5 MiB are accepted. Image retrieval
+requires an authenticated business member. This local provider is not suitable
+for production: the API intentionally fails to start in production mode until
+a private production image-storage provider is selected and implemented.
 
 ## Business memberships
 

@@ -1,0 +1,1 @@
+ALTER TABLE "Recipe" ALTER COLUMN "description" SET NOT NULL;

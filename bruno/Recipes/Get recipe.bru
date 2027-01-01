@@ -1,0 +1,22 @@
+meta {
+  name: Get recipe
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/recipes/{{recipeId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("recipe is available to its business member", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.id).to.equal(bru.getVar("recipeId"));
+  });
+}

@@ -1,0 +1,23 @@
+meta {
+  name: Archive recipe
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/recipes/{{recipeId}}/archive
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("recipe is archived without deleting its history", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.archivedAt).to.be.a("string").and.not.empty;
+    expect(res.body.ingredients).to.be.an("array").with.lengthOf(1);
+  });
+}

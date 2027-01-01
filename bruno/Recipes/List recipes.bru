@@ -1,0 +1,22 @@
+meta {
+  name: List recipes
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/businesses/{{businessId}}/recipes
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+}
+
+tests {
+  test("recipe is listed for its business", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.map((recipe) => recipe.id)).to.include(bru.getVar("recipeId"));
+  });
+}
