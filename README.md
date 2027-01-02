@@ -12,13 +12,14 @@ Modular NestJS API for multi-tenant gastronomic recipe costing.
 Requirements: Node.js 22+, npm, and Docker Compose.
 
 ```sh
-cp .env.example .env
-docker compose up -d
 npm ci
-npm run prisma:generate
-npm run prisma:deploy
-npm run start:dev
+npm run start:local
 ```
+
+`start:local` creates `.env` from `.env.example` if needed, starts PostgreSQL
+and Keycloak, generates the Prisma client, applies migrations, and runs the API
+in watch mode. Stop the API with Ctrl+C; the local services remain running.
+Use `docker compose down` when you want to stop those services.
 
 The API listens on port 3000. Interactive API documentation is available at
 `http://localhost:3000/api/docs`; the generated OpenAPI JSON is at
@@ -37,11 +38,16 @@ Code with PKCE and the Vite origin `http://localhost:5173`.
 Sign in to the local admin console at `http://localhost:8180/admin` using the
 local-only credentials in `.env`, then create development users in the
 `gastronomic-costing-local` realm. These credentials are for local development
-only; do not reuse them outside this machine. Keycloak's development database is
-ephemeral, so recreating its container resets manually created users and realm
-changes; the imported realm file is the source of truth. This provides the local
-identity provider. The API protects application endpoints with bearer access
-tokens and exposes `GET /api/v1/auth/me` to confirm the authenticated identity.
+only; do not reuse them outside this machine. Keycloak's development database
+is stored in the Compose `keycloak-data` volume, and PostgreSQL business data
+is stored in `postgres-data`. Stopping or recreating containers with
+`docker compose down` preserves both volumes. Do not use `docker compose down -v`
+if you want to keep the local data; that removes the volumes. The imported realm
+file initializes a fresh Keycloak database but does not overwrite an existing
+realm, so manually created users and realm changes persist across restarts. This
+provides the local identity provider. The API protects application endpoints
+with bearer access tokens and exposes `GET /api/v1/auth/me` to confirm the
+authenticated identity.
 Authenticated users can create a business with an explicit ISO 4217 currency
 code; its creator receives the Administrator membership. Business list and
 detail endpoints return only businesses where the caller has a membership.
