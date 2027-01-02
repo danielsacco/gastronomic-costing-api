@@ -21,6 +21,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\" \"*.mjs\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
+    "start:local": "bash scripts/start-local.sh",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
